@@ -6,6 +6,13 @@
 .selector-window {
   overflow: hidden;
   color: #fff;
+  font-family: Barlow, "Segoe UI", sans-serif;
+}
+
+/* Station and song names keep the narrow radio-sign letters. */
+.strip h1,
+.strip .now,
+.strip .tile {
   font-family: Bahnschrift, "Arial Narrow", system-ui, sans-serif;
   font-stretch: 75%;
 }
@@ -14,7 +21,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 22px 24px 18px;
+  padding: 18px 24px 14px;
   background: rgb(22 22 26 / 92%);
   text-align: center;
 }
@@ -46,6 +53,8 @@
 }
 
 .arrow {
+  position: relative;
+  z-index: 0;
   width: 20px;
   font-size: 2.4rem;
   line-height: 1;
@@ -93,50 +102,142 @@ img.tile {
   outline: 4px solid #ff3b5c;
 }
 
+/* The reel holds the stations; each slot glides to its place when the selection moves. */
+.reel {
+  position: relative;
+  align-self: stretch;
+}
+
+.slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 126px;
+  height: 126px;
+  margin: -63px 0 0 -63px;
+  transition:
+    transform 240ms cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 240ms ease-out;
+}
+
+.slot .tile {
+  transition:
+    width 240ms cubic-bezier(0.22, 0.8, 0.3, 1),
+    height 240ms cubic-bezier(0.22, 0.8, 0.3, 1),
+    outline-color 240ms ease-out;
+  outline: 4px solid transparent;
+}
+
+.slot .tile.selected {
+  outline-color: #ff3b5c;
+}
+
+.slot.edge {
+  opacity: 0;
+  transition:
+    transform 240ms cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 110ms ease-out;
+}
+
+.reel.still .slot,
+.reel.still .tile {
+  transition: none;
+}
+
+.fade-in {
+  animation: fade-in 220ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .slot .tile,
+  .mark {
+    transition: none;
+  }
+
+  .fade-in {
+    animation: none;
+  }
+}
+
 .tile.unavailable {
   opacity: 0.35;
 }
 
 .hints {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 28px);
-  display: grid;
-  gap: 14px;
-}
-
-.hints span {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 1.3rem;
+  justify-content: center;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
   font-weight: 600;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
+/* A thin line between shortcuts, like the controls at the foot of a game screen. */
+.hint + .hint {
+  margin-left: 22px;
+  padding-left: 22px;
+  border-left: 1px solid rgb(255 255 255 / 12%);
+}
+
+/* Grey keys with a darker lower edge, like a real keyboard. */
 .hints kbd {
-  width: 30px;
+  min-width: 30px;
   height: 30px;
-  border-radius: 6px;
-  background: #fff;
-  color: #16161a;
-  font-family: system-ui, sans-serif;
-  font-size: 1.1rem;
-  line-height: 30px;
+  padding: 0 6px;
+  border-bottom: 3px solid #24242b;
+  border-radius: 7px;
+  background: #3a3a44;
+  color: #fff;
+  /* Barlow's Q looks like a 0 this small, so the key letters use the Windows font. */
+  font: 600 1rem/28px "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  text-align: center;
+}
+
+.hints kbd + kbd {
+  margin-left: -4px;
+}
+
+.hints .level {
+  color: #ff3b5c;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .rail {
   display: flex;
   align-items: center;
   width: 170px;
-  margin: 14px 0 10px;
+  margin: 12px 0 8px;
 }
 
 .mark {
   flex: 1;
   height: 3px;
   background: #3a3a44;
+  transition:
+    height 200ms ease-out,
+    background-color 200ms ease-out;
 }
 
 .mark.here {
@@ -180,10 +281,10 @@ img.tile {
 
 .hints .meter {
   display: block;
-  width: 100%;
-  height: 6px;
-  margin-top: -6px;
-  border-radius: 3px;
+  width: 64px;
+  height: 4px;
+  margin-left: 2px;
+  border-radius: 2px;
   background: #3a3a44;
   overflow: hidden;
 }

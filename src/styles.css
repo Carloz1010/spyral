@@ -8,7 +8,7 @@
   --accent: #ff3b5c;
   color: var(--text);
   background: var(--background);
-  font-family: system-ui, "Segoe UI", sans-serif;
+  font-family: Barlow, "Segoe UI", sans-serif;
 }
 
 * {

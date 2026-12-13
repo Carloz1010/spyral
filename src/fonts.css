@@ -1,0 +1,21 @@
+/* Barlow (SIL Open Font License, see assets/fonts/OFL.txt): everything except station and song names. */
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-display: block;
+  src: url("./assets/fonts/Barlow-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Barlow;
+  font-weight: 500;
+  font-display: block;
+  src: url("./assets/fonts/Barlow-Medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Barlow;
+  font-weight: 600 700;
+  font-display: block;
+  src: url("./assets/fonts/Barlow-SemiBold.woff2") format("woff2");
+}

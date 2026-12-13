@@ -39,9 +39,11 @@ La clave se guarda en el **Administrador de credenciales de Windows**, nunca en 
 
 ### 3. Spyral
 
-1. Descarga `Spyral.zip` de la sección **Releases** de este repositorio.
-2. Descomprímelo en una carpeta fija, por ejemplo `C:\Users\TuNombre\Spyral`. Deja `spyral.exe` y `stations.json` juntos.
-3. Abre `spyral.exe`. Windows puede mostrar "Windows protegió tu PC" porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
+1. Descarga `Spyral_0.1.0_x64-setup.exe` de la sección **Releases** de este repositorio.
+2. Ábrelo. Windows puede mostrar "Windows protegió tu PC" porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
+3. Sigue el instalador. No pide permisos de administrador: se instala solo para tu usuario en `%LOCALAPPDATA%\Spyral` y crea accesos directos en el escritorio y en el menú Inicio.
+
+Para **actualizar**, instala la versión nueva encima: tus ajustes, estaciones y permisos se conservan. Para **desinstalar**, ve a *Configuración de Windows → Aplicaciones* y busca Spyral.
 
 ### 4. Conectar tu cuenta de Spotify
 
@@ -79,13 +81,17 @@ En **Configuración** (menú del ícono o botón de la ventana) puedes cambiar l
 
 ## Cambiar las estaciones
 
-Las estaciones están en `stations.json`, junto a `spyral.exe`. Cada una tiene un nombre y el enlace de la playlist (`spotify:playlist:...`). Para conseguirlo, en Spotify pulsa **Compartir → Copiar enlace de la playlist** y copia el código que va después de `playlist/`. Después de cambiar el archivo, cierra y vuelve a abrir Spyral.
+Las estaciones están en `stations.json`, en la carpeta donde se instaló Spyral (`%LOCALAPPDATA%\Spyral`). Si reinstalas o actualizas, vuelve a revisarlo, porque el instalador trae el suyo. Cada una tiene un nombre y el enlace de la playlist (`spotify:playlist:...`). Para conseguirlo, en Spotify pulsa **Compartir → Copiar enlace de la playlist** y copia el código que va después de `playlist/`. Después de cambiar el archivo, cierra y vuelve a abrir Spyral.
 
 ## Tus datos
 
 - Tu volumen, tu última estación y tus ajustes se guardan en `%APPDATA%\com.spyral.app`.
 - La clave de Soloist y el permiso de Me gusta están en el Administrador de credenciales de Windows.
 - Spyral solo recibe órdenes desde tu propia PC (127.0.0.1), y el detector de teclado solo reacciona a sus teclas; no guarda ni registra lo que escribes.
+
+## Créditos
+
+- Fuente [Barlow](https://github.com/jpt/barlow), de The Barlow Project Authors, con licencia SIL Open Font License 1.1 (`src/assets/fonts/OFL.txt`).
 
 ## Compilarlo tú mismo
 
@@ -96,10 +102,10 @@ Solo si quieres cambiar el código. Necesitas:
 
 ```powershell
 npm install
-npx tauri build --no-bundle
+npx tauri build
 ```
 
-El programa queda en `src-tauri\target\release\spyral.exe`, junto a `stations.json`.
+El instalador queda en `src-tauri\target\release\bundle\nsis\`. La primera vez, Tauri descarga NSIS (unos 2 MB), la herramienta que arma el instalador. Con `npx tauri build --no-bundle` sale solo el programa, en `src-tauri\target\release\spyral.exe`.
 
 Antes de proponer un cambio, deben pasar:
 

@@ -4,6 +4,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 ## Marca
 - Nombre: **Spyral** (se pronuncia "spiral"). Idea: descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre recomienda el algoritmo.
 - Paleta "Pulso": rojo `#FF3B5C`, blanco `#FFFFFF`, grafito `#16161A`, gris `#3A3A44`.
+- Fuentes: Bahnschrift angosta (viene con Windows) para nombres de estaciones y canciones en la franja; Barlow (licencia OFL, archivos y licencia en `src/assets/fonts/`) para todo lo demás; las letras de las teclas dibujadas en la franja van en Segoe UI porque la Q de Barlow parece un 0. Atajos de la franja en una fila centrada al pie (volumen, A, R, Q separados por rayitas), en minúsculas normales, con teclas grises con relieve.
 - Logo: espiral doble blanca sobre círculo rojo, en `branding/` (el SVG y el programa que lo dibuja). Los íconos de `src-tauri/icons` se generan desde ese SVG con `npx tauri icon`.
 
 ## Stack (no cambiar ni añadir dependencias sin aprobación)
@@ -27,12 +28,14 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Un toque corto de Tab debe seguir funcionando normal en Windows. Alt+Tab, Ctrl+Tab, Shift+Tab y Win+Tab no se tocan.
 - Secuencia fija: bajar el volumen poco a poco hasta 0 → play → esperar `track_changed` → seek → subir el volumen poco a poco. Sin estática: se probó y no gustó.
 - La ventana nunca roba el foco a la app o juego activo.
+- Animación pedida por el usuario: en la franja, al cambiar de estación las portadas se deslizan y la elegida crece (240 ms), y el nombre y la canción aparecen con un fundido. Al abrir la franja no hay deslizamiento. Respeta "reducir movimiento" de Windows.
 
 ## Reglas de Spotify (obligatorias)
 - Nunca suenan dos canciones a la vez: la nueva empieza cuando la anterior ya está en silencio.
 - Mostrar siempre portada, canción, artista y el logo oficial de Spotify (completo, blanco, mínimo 70 px, sin modificar) en lo que suena.
 - El nombre y la imagen de cada estación son los de su playlist, tal como los da Spotify: nombre por Soloist, imagen por oEmbed (solo playlists públicas). Nada encima de las imágenes ni recortes. Sin datos: nombre de `stations.json` e ícono propio.
 - Uso personal, sin venta. No incluir Soloist en el repositorio ni en el instalador.
+- Se reparte con un instalador NSIS solo para el usuario (sin administrador, en español), creado con `npx tauri build`; va en las Releases de GitHub. Desinstalar no borra los datos de `%APPDATA%\com.spyral.app`.
 - Nada de logos, tipografías, audios ni nombres de Rockstar/GTA o Spotify en la marca de la app.
 
 ## Seguridad

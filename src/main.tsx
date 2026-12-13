@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Selector } from "./Selector";
 import { Settings } from "./Settings";
+import "./fonts.css";
 import "./styles.css";
 import "./settings.css";
 

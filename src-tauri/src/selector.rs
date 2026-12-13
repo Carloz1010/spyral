@@ -16,7 +16,7 @@ use crate::settings::Saved;
 use crate::soloist::Failure;
 
 const WINDOW: &str = "selector";
-const HEIGHT: f64 = 330.0;
+const HEIGHT: f64 = 364.0;
 /// A song can end while the strip is open.
 const REFRESH: Duration = Duration::from_millis(250);
 

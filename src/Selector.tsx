@@ -21,6 +21,7 @@ export function Selector() {
   useEffect(() => watchSelector(setView), []);
   const liked = useLikeAnswer();
   const likedSongs = useLikedSongs(view?.track?.uri ?? null, view);
+  const wheel = useWheel(view);
   useEffect(() => {
     void radioState().then((radio) =>
       preloadCovers(radio.stations.map((station) => station.uri)),
@@ -50,48 +51,38 @@ export function Selector() {
     <div className="strip">
       <div className="wheel">
         <span className="arrow">‹</span>
-        {visibleOffsets(count).map((offset) => {
-          const index = (view.center + offset + count) % count;
-          const station = view.stations[index];
-          return (
-            station && (
-              <Tile
-                key={offset}
-                index={index}
-                station={station}
-                selected={offset === 0 && view.selected}
-              />
-            )
-          );
-        })}
-        <span className="arrow">›</span>
-        <div className="hints">
-          <span>
-            <kbd>↑</kbd>
-            <kbd>↓</kbd> Volumen {view.volume}
-          </span>
-          <span
-            className="meter"
-            role="meter"
-            aria-label="Volumen"
-            aria-valuenow={view.volume}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <span style={{ width: `${view.volume}%` }} />
-          </span>
-          {!isOff && (
-            <span>
-              <kbd>A</kbd> Apagar
-            </span>
-          )}
-          <span>
-            <kbd>R</kbd> {refreshMessages[view.refresh]}
-          </span>
-          <span className={liked === "saved" || liked === "already" ? "liked" : undefined}>
-            <kbd>Q</kbd> {liked ? likeShortMessages[liked] : "♥ Me gusta"}
-          </span>
+        <div
+          className={wheel.still ? "reel still" : "reel"}
+          style={{ width: `${reelWidth(count)}px` }}
+        >
+          {wheelOffsets(count).map((offset) => {
+            const place = wheel.position + offset;
+            const index = ((place % count) + count) % count;
+            const station = view.stations[index];
+            const edge = Math.abs(offset) > maxOffset(count);
+            // The invisible ones wait half a step out, so a fading cover never reaches an arrow.
+            const steps = edge ? maxOffset(count) + 0.5 : Math.abs(offset);
+            // The selected tile is bigger, so the others step aside to keep the same gap.
+            const aside = offset !== 0 && view.selected ? SELECTED_GAP_PX : 0;
+            const x = Math.sign(offset) * (steps * SLOT_PX + aside);
+            return (
+              station && (
+                <div
+                  key={place}
+                  className={edge ? "slot edge" : "slot"}
+                  style={{ transform: `translateX(${x}px)` }}
+                >
+                  <Tile
+                    index={index}
+                    station={station}
+                    selected={offset === 0 && view.selected}
+                  />
+                </div>
+              )
+            );
+          })}
         </div>
+        <span className="arrow">›</span>
       </div>
 
       <div className="rail">
@@ -104,9 +95,11 @@ export function Selector() {
       </div>
 
       {view.selected ? (
-        <h1 className="playlist">{view.stations[view.center]?.name}</h1>
+        <h1 key={view.center} className="playlist fade-in">
+          {view.stations[view.center]?.name}
+        </h1>
       ) : (
-        <h1>Radio apagada</h1>
+        <h1 className="fade-in">Radio apagada</h1>
       )}
       <div className="now">
         {view.track && (
@@ -115,7 +108,7 @@ export function Selector() {
           </SpotifyImage>
         )}
         {view.track && (
-          <div>
+          <div key={view.track.uri} className="fade-in">
             <p className="song">{view.track.name}</p>
             <p>{view.track.artist}</p>
           </div>
@@ -132,6 +125,36 @@ export function Selector() {
         )}
         {!view.selected && <p>Usa ← → para elegir una estación</p>}
         <SpotifyLogo />
+      </div>
+      <div className="hints">
+        <span className="hint">
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> Volumen
+          <b className="level">{view.volume}</b>
+          <span
+            className="meter"
+            role="meter"
+            aria-label="Volumen"
+            aria-valuenow={view.volume}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <span style={{ width: `${view.volume}%` }} />
+          </span>
+        </span>
+        {!isOff && (
+          <span className="hint">
+            <kbd>A</kbd> Apagar
+          </span>
+        )}
+        <span className="hint">
+          <kbd>R</kbd> {refreshMessages[view.refresh]}
+        </span>
+        <span
+          className={liked === "saved" || liked === "already" ? "hint liked" : "hint"}
+        >
+          <kbd>Q</kbd> {liked ? likeShortMessages[liked] : "♥ Me gusta"}
+        </span>
       </div>
     </div>
   );
@@ -233,10 +256,72 @@ function Tile({ index, station, selected }: TileProps) {
   );
 }
 
-/** The stations form a wheel: with four, the one at both ends is the same. */
-function visibleOffsets(count: number): number[] {
-  if (count >= 7) return [-3, -2, -1, 0, 1, 2, 3];
-  if (count >= 4) return [-2, -1, 0, 1, 2];
-  if (count === 3) return [-1, 0, 1];
-  return count === 2 ? [0, 1] : [0];
+/** Width of a tile plus the gap to the next one. */
+const SLOT_PX = 120;
+/** Width of the selected tile. */
+const SELECTED_PX = 126;
+/** Room on each side for a cover that slides in or out. */
+const EDGE_PX = 48;
+/** Extra room around the selected tile: it is bigger and has a red border. */
+const SELECTED_GAP_PX = 16;
+
+/** How many stations are shown on each side of the center: with four, both ends are the same. */
+function maxOffset(count: number): number {
+  if (count >= 7) return 3;
+  if (count >= 4) return 2;
+  return count === 3 ? 1 : 0;
+}
+
+/**
+ * The shown stations plus an invisible one at each end, so a station slides in from the side
+ * and the one that leaves slides out, instead of appearing or vanishing in place.
+ */
+function wheelOffsets(count: number): number[] {
+  if (count === 2) return [0, 1];
+  const side = maxOffset(count) + (count > 1 ? 1 : 0);
+  return Array.from({ length: side * 2 + 1 }, (_, i) => i - side);
+}
+
+function reelWidth(count: number): number {
+  if (count === 2) return SLOT_PX + SELECTED_PX + SELECTED_GAP_PX;
+  const edges = count > 1 ? (EDGE_PX + SELECTED_GAP_PX) * 2 : 0;
+  return maxOffset(count) * 2 * SLOT_PX + SELECTED_PX + edges;
+}
+
+/**
+ * The wheel turns without end: each station on screen has a place that only grows or shrinks
+ * by the steps taken, so React keeps the same tile and the CSS slides it to its new spot.
+ * Right after the strip opens it jumps there without sliding.
+ */
+function useWheel(view: SelectorView | null): { position: number; still: boolean } {
+  const turned = useRef<{
+    view: SelectorView | null;
+    center: number;
+    position: number;
+    seen: number;
+    still: boolean;
+  }>({ view: null, center: -1, position: 0, seen: 0, still: true });
+  const state = turned.current;
+  // Each update is counted once, even if React draws it twice.
+  if (!view || view === state.view) return state;
+  state.view = view;
+  const now = Date.now();
+  const count = view.stations.length;
+  const reopened = now - state.seen > REOPENED_MS;
+  if (view.center !== state.center) {
+    if (state.center < 0 || reopened || count === 0) {
+      state.position = view.center;
+      state.still = true;
+    } else {
+      let step = (((view.center - state.center) % count) + count) % count;
+      if (step > count / 2) step -= count;
+      state.position += step;
+      state.still = false;
+    }
+    state.center = view.center;
+  } else if (!reopened) {
+    state.still = false;
+  }
+  state.seen = now;
+  return state;
 }

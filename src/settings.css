@@ -70,7 +70,7 @@
   border-radius: 6px;
   background: var(--text);
   color: var(--background);
-  font: 700 1rem system-ui, "Segoe UI", sans-serif;
+  font: 600 1rem Barlow, "Segoe UI", sans-serif;
   text-align: center;
 }
 
