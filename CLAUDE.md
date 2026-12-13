@@ -51,4 +51,5 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Manejar siempre estos fallos: Soloist cerrado, versión caducada (código 10), sin internet, sesión no iniciada.
 - Interfaz en español; código y commits en inglés. Sin `any` en TypeScript ni `unwrap()` en Rust fuera de tests.
 - Una tarea termina cuando pasan `cargo test`, `cargo clippy -- -D warnings` y `npm run build`, y se probó en la app.
-- Si algo no se pudo probar, decirlo. No hacer commit ni push sin que se pida.
+- Si algo no se pudo probar, decirlo.
+- Al terminar cada tarea (pruebas pasadas y probada en la app), hacer commit y push a `main` de https://github.com/Carloz1010/spyral (privado) sin preguntar, tras revisar que no van claves ni datos personales. Nunca a otro repositorio ni a otra cuenta; nunca `push --force`. Si una tarea queda a medias o sin probar, no se sube: avisar.
