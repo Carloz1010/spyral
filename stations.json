@@ -1,0 +1,17 @@
+{
+  "key": "Tab",
+  "volume": 50,
+  "stations": [
+    { "name": "Baila Reggaeton", "uri": "spotify:playlist:37i9dQZF1DWY7IeIP1cdjF" },
+    { "name": "RapCaviar", "uri": "spotify:playlist:37i9dQZF1DX0XUsuxWHRQd" },
+    { "name": "Pop Up", "uri": "spotify:playlist:37i9dQZF1DX6aTaZa0K6VA" },
+    { "name": "Salsa Classics", "uri": "spotify:playlist:37i9dQZF1DX7SeoIaFyTmA" },
+    { "name": "Rock Classics", "uri": "spotify:playlist:37i9dQZF1DWXRqgorJj26U" },
+    { "name": "mint", "uri": "spotify:playlist:37i9dQZF1DX4dyzvuaRJ0n" },
+    { "name": "Bachata Lovers", "uri": "spotify:playlist:37i9dQZF1DX7MTlMMRl0MD" },
+    { "name": "RNB X", "uri": "spotify:playlist:37i9dQZF1DX4SBhb3fqCJd" },
+    { "name": "Today's Top Hits", "uri": "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M" },
+    { "name": "Top 50: Global", "uri": "spotify:playlist:37i9dQZEVXbMDoHDwVN2tF" },
+    { "name": "Radar de Novedades", "uri": "spotify:playlist:37i9dQZEVXbofkYppc2Hax" }
+  ]
+}

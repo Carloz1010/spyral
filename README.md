@@ -1,0 +1,109 @@
+# Spyral
+
+Radio de escritorio para Windows. Mantienes pulsada una tecla, eliges una estación con las flechas y al soltar empieza a sonar. Cada estación es una playlist de Spotify que avanza sola, como una radio de verdad, aunque no la estés escuchando.
+
+La idea es descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre te recomienda el algoritmo.
+
+> Proyecto personal, sin venta. Spyral no es de Spotify ni está respaldado por Spotify.
+
+## Qué necesitas (cada persona lo suyo)
+
+- **Windows 10 u 11.**
+- **Spotify Premium.** Soloist no funciona con cuentas gratis.
+- **Tu propia clave de Soloist.** Soloist es el reproductor oficial de Spotify para desarrolladores que usa Spyral para sonar. La clave es personal: no la compartas ni la pidas prestada.
+- **Soloist descargado de la página oficial:** https://developer.spotify.com/documentation/soloist. Spyral no lo incluye y no se puede repartir.
+- **Tu propia app en el panel de Spotify**, solo si quieres guardar canciones en Me gusta con la tecla Q. Cada app acepta como máximo a su dueño y a 5 personas más, por eso es mejor que cada uno tenga la suya.
+
+## Instalación
+
+### 1. Soloist
+
+1. Descarga Soloist para Windows desde la página oficial (enlace de arriba).
+2. Crea una carpeta llamada `Soloist` dentro de tu carpeta de usuario, por ejemplo `C:\Users\TuNombre\Soloist`.
+3. Descomprime ahí lo que descargaste, de modo que quede `C:\Users\TuNombre\Soloist\soloist.exe`.
+
+Cada versión de Soloist caduca. Cuando Spyral diga "Esta versión de Soloist caducó", descarga la nueva y reemplaza `soloist.exe`.
+
+### 2. Guardar tu clave de Soloist de forma segura
+
+La clave se guarda en el **Administrador de credenciales de Windows**, nunca en un archivo:
+
+1. Abre el menú Inicio y busca **Administrador de credenciales**.
+2. Entra en **Credenciales de Windows** y pulsa **Agregar una credencial genérica**.
+3. Llena:
+   - **Dirección de red:** `radio-escritorio/soloist`
+   - **Nombre de usuario:** `soloist`
+   - **Contraseña:** tu clave de Soloist
+4. Pulsa **Aceptar**.
+5. Si copiaste la clave y usas el historial del portapapeles (Win+V), bórrala de ahí.
+
+### 3. Spyral
+
+1. Descarga `Spyral.zip` de la sección **Releases** de este repositorio.
+2. Descomprímelo en una carpeta fija, por ejemplo `C:\Users\TuNombre\Spyral`. Deja `spyral.exe` y `stations.json` juntos.
+3. Abre `spyral.exe`. Windows puede mostrar "Windows protegió tu PC" porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
+
+### 4. Conectar tu cuenta de Spotify
+
+La primera vez Spyral dirá "Falta conectar tu cuenta":
+
+1. Abre Spotify en esa misma PC.
+2. Toca el ícono de dispositivos y elige **Spyral**. Spyral sigue solo.
+
+## Cómo se usa
+
+Spyral vive en el ícono junto al reloj. Cerrar la ventana solo la esconde; para salir usa **Salir** en el menú del ícono.
+
+- **Mantén Tab** más de un segundo: se abre el selector de estaciones.
+- **← →**: cambiar de estación. Al **soltar Tab** suena la elegida.
+- Con el selector abierto:
+  - **↑ ↓** suben y bajan el volumen.
+  - **A** apaga la radio.
+  - **R** actualiza las playlists.
+  - **Q** guarda en Me gusta la canción que suena.
+- Un toque corto de Tab sigue funcionando normal, igual que Alt+Tab.
+
+No hay pausa ni saltar canción: como en la radio, solo cambias de estación o la apagas.
+
+En **Configuración** (menú del ícono o botón de la ventana) puedes cambiar la tecla del selector (Tab o F1–F12), el paso del volumen, el inicio con Windows y la cuenta de Spotify.
+
+## Me gusta con la tecla Q (opcional)
+
+1. En Spyral abre **Configuración** y baja hasta **Me gusta**.
+2. Sigue los pasos que aparecen ahí para crear tu app en el panel de desarrolladores de Spotify:
+   - Nombre: Spyral.
+   - Redirect URI: `http://127.0.0.1:8000/callback`
+   - API: Web API.
+3. Copia el **Client ID** (el *Client secret* no hace falta), pégalo en Spyral y pulsa **Conectar**.
+4. Acepta en el navegador. El permiso dura 180 días y queda guardado en el Administrador de credenciales.
+
+## Cambiar las estaciones
+
+Las estaciones están en `stations.json`, junto a `spyral.exe`. Cada una tiene un nombre y el enlace de la playlist (`spotify:playlist:...`). Para conseguirlo, en Spotify pulsa **Compartir → Copiar enlace de la playlist** y copia el código que va después de `playlist/`. Después de cambiar el archivo, cierra y vuelve a abrir Spyral.
+
+## Tus datos
+
+- Tu volumen, tu última estación y tus ajustes se guardan en `%APPDATA%\com.spyral.app`.
+- La clave de Soloist y el permiso de Me gusta están en el Administrador de credenciales de Windows.
+- Spyral solo recibe órdenes desde tu propia PC (127.0.0.1), y el detector de teclado solo reacciona a sus teclas; no guarda ni registra lo que escribes.
+
+## Compilarlo tú mismo
+
+Solo si quieres cambiar el código. Necesitas:
+- [Node.js](https://nodejs.org) LTS.
+- [Rust](https://rustup.rs).
+- Las herramientas de compilación de C++ de Visual Studio (ver los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/)).
+
+```powershell
+npm install
+npx tauri build --no-bundle
+```
+
+El programa queda en `src-tauri\target\release\spyral.exe`, junto a `stations.json`.
+
+Antes de proponer un cambio, deben pasar:
+
+```powershell
+cd src-tauri; cargo test; cargo clippy -- -D warnings; cd ..
+npm run build
+```

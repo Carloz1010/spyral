@@ -1,0 +1,261 @@
+:root {
+  /* Spyral's "Pulso" palette: red, white and graphite. */
+  --background: #16161a;
+  --panel: #1e1e24;
+  --surface: #3a3a44;
+  --text: #ffffff;
+  --muted: #b4b4bd;
+  --accent: #ff3b5c;
+  color: var(--text);
+  background: var(--background);
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* The song on the left and the stations on the right; one below the other if it is narrow. */
+main {
+  display: grid;
+  grid-template-columns: minmax(300px, 5fr) 6fr;
+  grid-template-rows: 1fr auto auto;
+  gap: 16px;
+  height: 100vh;
+  padding: 20px;
+}
+
+.stations {
+  grid-area: 1 / 2 / span 2;
+  grid-auto-rows: minmax(60px, 1fr);
+  overflow-y: auto;
+}
+
+.notice {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 660px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .stations {
+    grid-area: auto;
+  }
+}
+
+.display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 380px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.message {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.app-logo {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 4px;
+}
+
+.message p,
+.artist {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+h1 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.cover {
+  width: 230px;
+  height: 230px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: var(--surface);
+}
+
+.no-picture {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.artist {
+  margin-top: 4px;
+}
+
+.attribution {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+  font-size: 0.85rem;
+}
+
+.spotify-logo {
+  flex: none;
+  width: 88px;
+}
+
+button {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stations,
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.station,
+.power {
+  min-height: 60px;
+  padding: 8px;
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.station {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.station > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.station > img,
+.own-picture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+}
+
+.station-icon {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.station small {
+  display: block;
+  font-weight: 400;
+}
+
+.station[aria-pressed="true"] {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.power {
+  border-color: var(--surface);
+  background: transparent;
+}
+
+.link {
+  padding: 6px 12px;
+  border-color: var(--muted);
+  background: transparent;
+  color: var(--text);
+}
+
+.notice {
+  color: var(--accent);
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.actions {
+  grid-template-columns: 1fr 1fr auto;
+}
+
+.settings-button {
+  display: grid;
+  place-items: center;
+  width: 60px;
+}
+
+.settings-button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.heart {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+}
+
+.heart svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.heart.liked svg {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.like-message {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}

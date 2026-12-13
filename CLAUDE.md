@@ -1,0 +1,51 @@
+# Spyral: radio de escritorio con Spotify
+App personal para Windows: mantener una tecla abre un selector de estaciones; cada estación es una playlist de Spotify.
+
+## Marca
+- Nombre: **Spyral** (se pronuncia "spiral"). Idea: descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre recomienda el algoritmo.
+- Paleta "Pulso": rojo `#FF3B5C`, blanco `#FFFFFF`, grafito `#16161A`, gris `#3A3A44`.
+- Logo: espiral doble blanca sobre círculo rojo, en `branding/` (el SVG y el programa que lo dibuja). Los íconos de `src-tauri/icons` se generan desde ese SVG con `npx tauri icon`.
+
+## Stack (no cambiar ni añadir dependencias sin aprobación)
+- Tauri 2 (con su función `tray-icon` para el ícono junto al reloj). Rust: tecla global, proceso de Soloist, lógica de radio. React + TypeScript + Vite: solo interfaz.
+- Audio: Spotify Soloist, controlado por su WebSocket local. No usar Web Playback SDK ni librerías no oficiales.
+- Me gusta: API web oficial de Spotify (PKCE, sin client secret), llamada desde la interfaz con `fetch`; Rust solo recibe la respuesta en 127.0.0.1, abre el navegador y guarda el permiso. Cada persona usa su propia app del panel de Spotify (nivel Personal: dueño con Premium + 5 personas).
+- Versión instalada de Soloist: 2.0.0.24. **Caduca el 11 de marzo de 2027**; descargar la nueva antes y actualizar esta línea.
+- Librerías de Rust aprobadas: `tungstenite`, `keyring`, `rand`, `serde`, `serde_json`, `windows-sys` (solo para el teclado).
+- Documentación: https://developer.spotify.com/documentation/soloist. Consultarla antes de usar un comando; no inventar.
+
+## Reglas de producto
+- Sin pausa, adelantar, atrasar ni saltar canción: solo cambiar de estación o apagar la radio.
+- Las estaciones avanzan siempre, como una radio real, aunque no se escuchen o la radio esté apagada. Al sintonizar se entra en la canción y el segundo por donde iría la estación.
+- Al abrir la app suena sola la última estación escuchada; la primera vez abre apagada. Cuando la abre Windows al iniciar, queda lista pero apagada.
+- Spyral vive en el ícono junto al reloj: abre sin ventana, cerrar la ventana solo la esconde y se sale con "Salir" en el menú del ícono. Abre sola al iniciar Windows (se quita en ese menú).
+- Los nombres y canciones se guardan en la PC para abrir rápido. Leer una playlist corta la música, así que una vez al día se comparan con Spotify en silencio, entre dos canciones (una por pausa) o con la radio apagada. La actualización manual (↑ o botón) sí corta la música unos segundos.
+- Soloist entrega máximo unas 80 canciones por playlist: las más largas traen una selección distinta en cada lectura (orden aleatorio activado).
+- Al abrir la app, cada estación arranca en una canción y un segundo aleatorios. Las siguientes suenan desde el inicio, en orden aleatorio, y la playlist se repite siempre.
+- La tecla del selector (Tab o F1–F12) y el paso del volumen se cambian en Configuración (menú del ícono o botón de la ventana) y se guardan en `settings.json`; `stations.json` solo da el valor inicial.
+- Mantener Tab más de 1 s abre el selector; flechas ← → recorren; soltar Tab sintoniza. Solo entonces carga la canción. Con el selector abierto, ↑ ↓ suben y bajan el volumen (el paso de Configuración) y lo muestran, A apaga la radio, R actualiza las playlists y Q guarda en Me gusta la canción que suena (si ya está, solo avisa; nunca la quita); cada toque cuenta una vez. (Se probó F8 y no gustó.)
+- Un toque corto de Tab debe seguir funcionando normal en Windows. Alt+Tab, Ctrl+Tab, Shift+Tab y Win+Tab no se tocan.
+- Secuencia fija: bajar el volumen poco a poco hasta 0 → play → esperar `track_changed` → seek → subir el volumen poco a poco. Sin estática: se probó y no gustó.
+- La ventana nunca roba el foco a la app o juego activo.
+
+## Reglas de Spotify (obligatorias)
+- Nunca suenan dos canciones a la vez: la nueva empieza cuando la anterior ya está en silencio.
+- Mostrar siempre portada, canción, artista y el logo oficial de Spotify (completo, blanco, mínimo 70 px, sin modificar) en lo que suena.
+- El nombre y la imagen de cada estación son los de su playlist, tal como los da Spotify: nombre por Soloist, imagen por oEmbed (solo playlists públicas). Nada encima de las imágenes ni recortes. Sin datos: nombre de `stations.json` e ícono propio.
+- Uso personal, sin venta. No incluir Soloist en el repositorio ni en el instalador.
+- Nada de logos, tipografías, audios ni nombres de Rockstar/GTA o Spotify en la marca de la app.
+
+## Seguridad
+- La API key de Soloist y el permiso de Spotify (refresh token, dura 180 días) van en el Administrador de credenciales de Windows; nunca en código, logs ni git. El Client ID va en `settings.json`.
+- El WebSocket escucha solo en 127.0.0.1.
+- El detector de teclado solo reacciona a las teclas configuradas; nunca guarda ni registra otras.
+
+## Forma de trabajar
+- El usuario no conoce Rust ni Tauri: explicar cada paso y decisión en español y con palabras simples.
+- Construir solo el MVP: 11 estaciones oficiales (orden de `stations.json`) y la tecla (Tab) en `stations.json`, selector, transición suave y "Radio apagada".
+- Fuera del MVP, no hacer sin pedirlo: pantalla de ajustes, login web, Mac/Linux, animaciones.
+- Una tarea a la vez; plan corto antes de tocar más de 3 archivos. La solución más simple gana.
+- Manejar siempre estos fallos: Soloist cerrado, versión caducada (código 10), sin internet, sesión no iniciada.
+- Interfaz en español; código y commits en inglés. Sin `any` en TypeScript ni `unwrap()` en Rust fuera de tests.
+- Una tarea termina cuando pasan `cargo test`, `cargo clippy -- -D warnings` y `npm run build`, y se probó en la app.
+- Si algo no se pudo probar, decirlo. No hacer commit ni push sin que se pida.

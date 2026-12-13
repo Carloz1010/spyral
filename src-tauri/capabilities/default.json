@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The windows just listen to the state of the radio and of the settings",
+  "windows": ["main", "selector", "settings"],
+  "permissions": ["core:event:default"]
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+# Spotify Soloist must never be committed or redistributed (soloist.rs is our own code).
+Soloist/
+soloist*.exe
+soloist*.zip
+soloist*.dll
+# Early Soloist experiments, not part of the app.
+phase1/
+# Built files handed out as a release, not kept in the repository.
+*.zip
+*.exe

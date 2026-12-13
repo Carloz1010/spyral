@@ -1,0 +1,206 @@
+/* Only the strip is painted; the rest of its window lets the active app show through. */
+:root:has(.selector-window) {
+  background: transparent;
+}
+
+.selector-window {
+  overflow: hidden;
+  color: #fff;
+  font-family: Bahnschrift, "Arial Narrow", system-ui, sans-serif;
+  font-stretch: 75%;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 24px 18px;
+  background: rgb(22 22 26 / 92%);
+  text-align: center;
+}
+
+.strip h1 {
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* Names given by Spotify are shown as they are. */
+.strip h1.playlist {
+  text-transform: none;
+}
+
+.strip p {
+  color: #d3d1c7;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.wheel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 128px;
+}
+
+.arrow {
+  width: 20px;
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 106px;
+  height: 106px;
+  padding: 4px;
+  border-radius: 4px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* The border would cover the picture, so it goes outside. */
+img.tile {
+  padding: 0;
+}
+
+.tile .station-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.tile span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* Room for accents on capital letters. */
+  padding-top: 0.2em;
+  line-height: 1.2;
+}
+
+.tile.selected {
+  width: 126px;
+  height: 126px;
+  outline: 4px solid #ff3b5c;
+}
+
+.tile.unavailable {
+  opacity: 0.35;
+}
+
+.hints {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 28px);
+  display: grid;
+  gap: 14px;
+}
+
+.hints span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.3rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hints kbd {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: #fff;
+  color: #16161a;
+  font-family: system-ui, sans-serif;
+  font-size: 1.1rem;
+  line-height: 30px;
+}
+
+.rail {
+  display: flex;
+  align-items: center;
+  width: 170px;
+  margin: 14px 0 10px;
+}
+
+.mark {
+  flex: 1;
+  height: 3px;
+  background: #3a3a44;
+}
+
+.mark.here {
+  height: 9px;
+  background: #ff3b5c;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(760px, 90vw);
+  min-height: 68px;
+  margin-top: 8px;
+  text-align: left;
+}
+
+.now > div {
+  min-width: 0;
+}
+
+.now p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cover-small {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  border-radius: 4px;
+  background: #3a3a44;
+  object-fit: contain;
+}
+
+.strip .song {
+  color: #fff;
+  font-size: 1.3rem;
+}
+
+.hints .meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: -6px;
+  border-radius: 3px;
+  background: #3a3a44;
+  overflow: hidden;
+}
+
+.hints .meter span {
+  display: block;
+  height: 100%;
+  background: #ff3b5c;
+}
+
+.hints .liked {
+  color: #ff3b5c;
+}
+
+.now-heart {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  fill: #ff3b5c;
+}

@@ -1,0 +1,345 @@
+//! The strip at the top of the screen: which station is selected and when it is shown.
+
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
+
+use crate::clock::Track;
+use crate::keys::Signal;
+use crate::radio::{Order, Radio, Refresh, Snapshot, StationView, Status};
+use crate::settings::Saved;
+use crate::soloist::Failure;
+
+const WINDOW: &str = "selector";
+const HEIGHT: f64 = 330.0;
+/// A song can end while the strip is open.
+const REFRESH: Duration = Duration::from_millis(250);
+
+/// Everything the strip needs to draw itself.
+#[derive(Clone, Serialize)]
+struct View<'a> {
+    status: Status,
+    failure: Option<Failure>,
+    stations: &'a [StationView],
+    center: usize,
+    selected: bool,
+    refresh: Refresh,
+    volume: u8,
+    /// What the station in the center is playing right now.
+    track: Option<Track>,
+}
+
+/// Prepares the hidden strip. It cannot take the focus and lets clicks through.
+pub fn create_window(app: &AppHandle) -> tauri::Result<()> {
+    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::default())
+        .title("Selector de estaciones")
+        .visible(false)
+        .focusable(false)
+        .focused(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .transparent(true)
+        .build()?;
+    window.set_ignore_cursor_events(true)
+}
+
+/// Returns where to send what the keyboard says.
+pub fn start(app: AppHandle) -> Sender<Signal> {
+    let (sender, inbox) = mpsc::channel();
+    std::thread::spawn(move || run(&app, &inbox));
+    sender
+}
+
+fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
+    let radio = app.state::<Radio>();
+    let mut choice = Choice::default();
+    let mut open = false;
+    loop {
+        let Ok(signal) = next_signal(inbox, open) else {
+            return;
+        };
+        let snapshot = radio.snapshot();
+        match signal {
+            Some(Signal::Open) => choice.open(&snapshot),
+            Some(Signal::Left) => choice.step(&snapshot, false),
+            Some(Signal::Right) => choice.step(&snapshot, true),
+            Some(Signal::Accept) => {
+                if let Some(station) = choice.accepted(&snapshot) {
+                    radio.order(Order::Tune(station));
+                }
+            }
+            Some(signal @ (Signal::VolumeUp | Signal::VolumeDown)) if is_ready(&snapshot) => {
+                let step = app.state::<Saved>().volume_step();
+                let up = signal == Signal::VolumeUp;
+                let volume = choice.change_volume(&snapshot, step, up);
+                radio.order(Order::SetVolume(volume));
+            }
+            Some(Signal::Like) => like(app, &snapshot),
+            Some(Signal::TurnOff) if is_ready(&snapshot) => radio.order(Order::TurnOff),
+            Some(Signal::Refresh) if is_ready(&snapshot) => radio.order(Order::Refresh),
+            Some(
+                Signal::TurnOff
+                | Signal::Refresh
+                | Signal::VolumeUp
+                | Signal::VolumeDown
+                | Signal::Cancel,
+            )
+            | None => {}
+        }
+        let was_open = open;
+        open = !matches!(
+            signal,
+            Some(Signal::Accept | Signal::TurnOff | Signal::Cancel)
+        );
+        let Some(window) = app.get_webview_window(WINDOW) else {
+            return;
+        };
+        // These only fail while the app is closing.
+        if open {
+            let _ = window.emit_to(WINDOW, "selector", choice.view(&radio, &snapshot));
+            if !was_open {
+                let _ = show(&window);
+            }
+        } else {
+            let _ = window.hide();
+        }
+    }
+}
+
+/// While the strip is open, `None` means it is time to refresh it. An error means the app closed.
+fn next_signal(inbox: &Receiver<Signal>, open: bool) -> Result<Option<Signal>, RecvTimeoutError> {
+    if !open {
+        return Ok(Some(inbox.recv()?));
+    }
+    match inbox.recv_timeout(REFRESH) {
+        Ok(signal) => Ok(Some(signal)),
+        Err(RecvTimeoutError::Timeout) => Ok(None),
+        Err(closed) => Err(closed),
+    }
+}
+
+/// Covers the top of the main screen, whose size may have changed since the last time.
+fn show(window: &WebviewWindow) -> tauri::Result<()> {
+    if let Some(monitor) = window.primary_monitor()? {
+        let height = (HEIGHT * monitor.scale_factor()).round() as u32;
+        window.set_position(PhysicalPosition::new(
+            monitor.position().x,
+            monitor.position().y,
+        ))?;
+        window.set_size(PhysicalSize::new(monitor.size().width, height))?;
+    }
+    window.show()
+}
+
+/// What the strip says about a press of Q. The main window, which talks to Spotify, sends the rest.
+#[derive(Clone, Serialize)]
+struct LikeStatus {
+    status: &'static str,
+}
+
+/// Asks the main window to save the song being heard. Its answer reaches the strip as
+/// "like-status".
+fn like(app: &AppHandle, snapshot: &Snapshot) {
+    let heard = snapshot
+        .track
+        .as_ref()
+        .filter(|_| snapshot.status == Status::On);
+    // These only fail while the app is closing.
+    match heard {
+        Some(track) => {
+            let _ = app.emit_to("main", "like-request", track);
+        }
+        None => {
+            let _ = app.emit_to(WINDOW, "like-status", LikeStatus { status: "noSong" });
+        }
+    }
+}
+
+fn is_ready(snapshot: &Snapshot) -> bool {
+    matches!(snapshot.status, Status::Off | Status::Tuning | Status::On)
+}
+
+/// The station in the center of the strip.
+#[derive(Default)]
+struct Choice {
+    center: usize,
+    /// Without using the arrows, releasing the key changes nothing. This way a long press
+    /// meant for another app (a game's scoreboard, for example) never turns the radio on.
+    moved: bool,
+    /// The last volume asked for while the strip is open.
+    volume: Option<u8>,
+}
+
+impl Choice {
+    /// With the radio off it opens on the last station.
+    fn open(&mut self, snapshot: &Snapshot) {
+        self.moved = false;
+        self.volume = None;
+        if let Some(current) = snapshot.current {
+            self.center = current;
+        }
+    }
+
+    fn step(&mut self, snapshot: &Snapshot, forward: bool) {
+        let count = snapshot.stations.len();
+        if !is_ready(snapshot) || count == 0 {
+            return;
+        }
+        let is_available = |index: usize| snapshot.stations[index].available;
+        // With the radio off, the first arrow picks the station that is already in the center.
+        if !self.moved && snapshot.current.is_none() && is_available(self.center) {
+            self.moved = true;
+            return;
+        }
+        let mut next = self.center;
+        for _ in 0..count {
+            next = (next + if forward { 1 } else { count - 1 }) % count;
+            if is_available(next) {
+                self.center = next;
+                self.moved = true;
+                return;
+            }
+        }
+    }
+
+    /// The new volume, counted from the last one asked for: the radio may not have applied it yet.
+    fn change_volume(&mut self, snapshot: &Snapshot, step: u8, up: bool) -> u8 {
+        let from = self.volume.unwrap_or(snapshot.volume);
+        let to = if up {
+            from.saturating_add(step).min(100)
+        } else {
+            from.saturating_sub(step)
+        };
+        self.volume = Some(to);
+        to
+    }
+
+    fn accepted(&self, snapshot: &Snapshot) -> Option<usize> {
+        let changed = self.moved && snapshot.current != Some(self.center);
+        (changed && is_ready(snapshot)).then_some(self.center)
+    }
+
+    fn view<'a>(&self, radio: &Radio, snapshot: &'a Snapshot) -> View<'a> {
+        let is_current = snapshot.current == Some(self.center);
+        let selected = self.moved || is_current;
+        let heard = snapshot.track.clone().filter(|_| is_current);
+        View {
+            status: snapshot.status,
+            failure: snapshot.failure,
+            stations: &snapshot.stations,
+            center: self.center,
+            selected,
+            refresh: snapshot.refresh,
+            volume: self.volume.unwrap_or(snapshot.volume),
+            track: heard
+                .or_else(|| radio.on_air(self.center))
+                .filter(|_| selected),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn snapshot(current: Option<usize>, available: [bool; 4]) -> Snapshot {
+        let view = |available| StationView {
+            name: String::new(),
+            uri: String::new(),
+            available,
+        };
+        Snapshot {
+            status: if current.is_some() {
+                Status::On
+            } else {
+                Status::Off
+            },
+            failure: None,
+            stations: available.into_iter().map(view).collect(),
+            current,
+            volume: 50,
+            last: current,
+            track: None,
+            refresh: Refresh::Idle,
+            days_left: None,
+        }
+    }
+
+    fn opened(snapshot: &Snapshot) -> Choice {
+        let mut choice = Choice::default();
+        choice.open(snapshot);
+        choice
+    }
+
+    #[test]
+    fn opens_on_the_station_being_heard_and_goes_around() {
+        let radio = snapshot(Some(3), [true; 4]);
+        let mut choice = opened(&radio);
+        assert_eq!(choice.accepted(&radio), None);
+        choice.step(&radio, true);
+        assert_eq!(choice.accepted(&radio), Some(0));
+        choice.step(&radio, false);
+        assert_eq!(choice.accepted(&radio), None);
+        choice.step(&radio, false);
+        assert_eq!(choice.accepted(&radio), Some(2));
+    }
+
+    #[test]
+    fn with_the_radio_off_only_the_arrows_turn_it_on() {
+        let radio = snapshot(None, [true; 4]);
+        let mut choice = Choice {
+            center: 2,
+            moved: true,
+            volume: None,
+        };
+        choice.open(&radio);
+        assert_eq!(choice.accepted(&radio), None);
+        choice.step(&radio, true);
+        assert_eq!(choice.accepted(&radio), Some(2));
+        choice.step(&radio, true);
+        assert_eq!(choice.accepted(&radio), Some(3));
+    }
+
+    #[test]
+    fn unavailable_stations_are_skipped() {
+        let radio = snapshot(Some(0), [true, false, false, true]);
+        let mut choice = opened(&radio);
+        choice.step(&radio, true);
+        assert_eq!(choice.accepted(&radio), Some(3));
+        let off = snapshot(None, [false, true, false, false]);
+        let mut choice = opened(&off);
+        choice.step(&off, true);
+        assert_eq!(choice.accepted(&off), Some(1));
+    }
+
+    #[test]
+    fn the_volume_moves_by_steps_and_stays_between_0_and_100() {
+        let mut radio = snapshot(Some(0), [true; 4]);
+        radio.volume = 93;
+        let mut choice = opened(&radio);
+        assert_eq!(choice.change_volume(&radio, 5, true), 98);
+        // The radio has not applied it yet: the next step counts from 98.
+        assert_eq!(choice.change_volume(&radio, 5, true), 100);
+        assert_eq!(choice.change_volume(&radio, 10, false), 90);
+        radio.volume = 3;
+        let mut choice = opened(&radio);
+        assert_eq!(choice.change_volume(&radio, 5, false), 0);
+    }
+
+    #[test]
+    fn nothing_can_be_chosen_during_a_failure() {
+        let mut radio = snapshot(Some(0), [true; 4]);
+        radio.status = Status::Failed;
+        let mut choice = opened(&radio);
+        choice.step(&radio, true);
+        assert_eq!(choice.accepted(&radio), None);
+    }
+}
