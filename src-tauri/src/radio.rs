@@ -263,6 +263,13 @@ impl Radio {
         Some(timeline.track(timeline.at(Instant::now()).index).clone())
     }
 
+    /// How far a station is into the song it plays now, in milliseconds.
+    pub fn position(&self, station: usize) -> Option<u64> {
+        let timelines = lock(&self.timelines);
+        let timeline = timelines.get(station)?.as_ref()?;
+        Some(timeline.at(Instant::now()).position_ms)
+    }
+
     /// Stops the thread, which closes Soloist. The wait has a limit because the thread may be
     /// stuck telling a closing window about a change.
     pub fn close(&self) {

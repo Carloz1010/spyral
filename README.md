@@ -73,6 +73,12 @@ Spyral vive en el ícono junto al reloj. Cerrar la ventana solo la esconde; para
 
 No hay pausa ni saltar canción: como en la radio, solo cambias de estación o la apagas.
 
+En la ventana de Spyral también puedes:
+- cambiar el **volumen** con su control, debajo de la canción;
+- ver cuánto lleva la canción, en la barra fina (no se puede adelantar);
+- con la radio apagada, pulsar **Encender** para volver a la última estación;
+- pasar el mouse por una estación para ver **qué suena ahí ahora**, sin cambiarte.
+
 En **Configuración** (menú del ícono o botón de la ventana) puedes cambiar la tecla del selector (Tab o F1–F12), el paso del volumen, el inicio con Windows y la cuenta de Spotify.
 
 ## Me gusta con la tecla Q (opcional)
@@ -92,6 +98,7 @@ Pulsa **Editar**, junto a «Estaciones» en la ventana de Spyral:
 - **Agregar:** en Spotify, en la playlist que quieras, pulsa **Compartir → Copiar enlace** y pégalo en «Agregar estación».
 - **Cambiar:** pega el enlace de otra playlist en lugar de una estación.
 - **Quitar:** siempre queda al menos una.
+- **↑ ↓:** cambian el orden, que es el mismo de la franja.
 
 Pulsa **Guardar cambios**: la radio se reinicia unos segundos y lee las playlists nuevas. El nombre y la portada son los de Spotify (solo las playlists públicas muestran su portada). Tu lista se guarda en `%APPDATA%\com.spyral.app\stations.json`, así que actualizar Spyral no la borra. **Volver a las originales** recupera las 11 estaciones de fábrica.
 

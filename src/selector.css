@@ -35,7 +35,28 @@
 
 /* Names given by Spotify are shown as they are. */
 .strip h1.playlist {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   text-transform: none;
+}
+
+/* Beside the name: already heard, coming, or only shown. */
+.tune-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a8a8b3;
+  font-family: Barlow, "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+  font-stretch: normal;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tune-state.on {
+  color: #ff3b5c;
 }
 
 .strip p {
@@ -302,6 +323,7 @@ img.tile {
 /* Every text the hint can show sits in the same place; only the current one is seen. */
 .stable-label {
   display: inline-grid;
+  text-align: left;
 }
 
 .stable-label > span {

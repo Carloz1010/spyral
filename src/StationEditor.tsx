@@ -86,6 +86,17 @@ export function StationEditor({
     return null;
   };
 
+  /** The order here is the order of the strip. */
+  const move = (index: number, by: -1 | 1) =>
+    setStations((now) => {
+      const to = index + by;
+      if (to < 0 || to >= now.length) return now;
+      const next = [...now];
+      const [moved] = next.splice(index, 1);
+      if (moved) next.splice(to, 0, moved);
+      return next;
+    });
+
   const run = async (command: string, args?: Record<string, unknown>) => {
     setBusy(true);
     setProblem(null);
@@ -110,7 +121,8 @@ export function StationEditor({
       <p className="editor-help">
         Cada estación es una playlist de Spotify. Para agregar una, en Spotify
         usa <b>Compartir → Copiar enlace</b> y pégalo abajo. Solo las playlists
-        públicas muestran su portada.
+        públicas muestran su portada. Con <b>↑ ↓</b> cambias el orden, que es el
+        de la franja.
       </p>
 
       <ol className="editor-list">
@@ -128,6 +140,26 @@ export function StationEditor({
               <>
                 <span className="editor-name" title={station.name}>
                   {station.name}
+                </span>
+                <span className="editor-move">
+                  <button
+                    type="button"
+                    aria-label={`Subir ${station.name}`}
+                    title="Subir"
+                    disabled={busy || index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Bajar ${station.name}`}
+                    title="Bajar"
+                    disabled={busy || index === stations.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    ↓
+                  </button>
                 </span>
                 <button
                   type="button"

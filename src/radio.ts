@@ -18,6 +18,7 @@ export interface Track {
   name: string;
   artist: string;
   cover: string | null;
+  duration_ms: number;
 }
 
 export interface Station {
@@ -50,6 +51,10 @@ export interface SelectorView {
   stations: Station[];
   center: number;
   selected: boolean;
+  /** The station being heard or tuned. */
+  current: number | null;
+  /** Stations play while going through them, without letting go of the key. */
+  live: boolean;
   refresh: Refresh;
   volume: number;
   track: Track | null;
@@ -58,6 +63,9 @@ export interface SelectorView {
 export const radioState = () => invoke<Snapshot>("radio_state");
 export const tune = (station: number) => invoke<void>("tune", { station });
 export const turnOff = () => invoke<void>("turn_off");
+export const setVolume = (volume: number) => invoke<void>("set_volume", { volume });
+export const onAir = (station: number) => invoke<Track | null>("on_air", { station });
+export const position = (station: number) => invoke<number | null>("position", { station });
 export const refresh = () => invoke<void>("refresh");
 export const retry = () => invoke<void>("retry");
 export const openInSpotify = () => invoke<void>("open_in_spotify");

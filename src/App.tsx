@@ -18,6 +18,7 @@ import appLogo from "./assets/spyral-logo.svg";
 import { Settings } from "./Settings";
 import { needsSetup, SoloistSetup } from "./SoloistSetup";
 import { StationEditor } from "./StationEditor";
+import { SongProgress, StationPreview, VolumeControl } from "./RadioExtras";
 import { OnAir, Swirl } from "./Swirl";
 import { TitleBar } from "./TitleBar";
 import { SpotifyImage } from "./SpotifyImage";
@@ -126,6 +127,8 @@ export function App() {
     };
   }, [likeSong]);
 
+  // The station under the mouse or the keyboard, to show what it plays.
+  const [pointed, setPointed] = useState<number | null>(null);
   const isRefreshing = radio?.refresh === "running";
   useEffect(() => {
     if (isRefreshing) refreshCovers();
@@ -141,6 +144,8 @@ export function App() {
   } else if (radio) {
     const busy = !["off", "tuning", "on"].includes(radio.status);
     const isOn = radio.status === "on" || radio.status === "tuning";
+    const lastStation =
+      radio.last === null ? null : (radio.stations[radio.last] ?? null);
     const expiresSoon =
       radio.daysLeft !== null && radio.daysLeft <= EXPIRY_WARNING_DAYS;
     content = (
@@ -150,6 +155,7 @@ export function App() {
           <HeroPicture radio={radio} />
           <div className="hero-info">
             <Display radio={radio} />
+            <SongProgress radio={radio} />
             {radio.track && (
               <p className="attribution">
                 <SpotifyLogo />
@@ -174,14 +180,26 @@ export function App() {
               </p>
             )}
             <p className="actions">
-              <button
-                type="button"
-                className="pill"
-                disabled={!isOn}
-                onClick={() => void turnOff()}
-              >
-                Apagar
-              </button>
+              {isOn ? (
+                <button type="button" className="pill" onClick={() => void turnOff()}>
+                  Apagar
+                </button>
+              ) : (
+                // Off: one click brings back the last station heard.
+                lastStation &&
+                radio.last !== null && (
+                  <button
+                    type="button"
+                    className="pill primary"
+                    disabled={busy || !lastStation.available}
+                    onClick={() => {
+                      if (radio.last !== null) void tune(radio.last);
+                    }}
+                  >
+                    Encender · {lastStation.name}
+                  </button>
+                )
+              )}
               <button
                 type="button"
                 className="pill"
@@ -201,11 +219,13 @@ export function App() {
                 </span>
               )}
             </p>
+            {!busy && <VolumeControl volume={radio.volume} />}
           </div>
         </section>
 
         <div className="stations-title">
           <h2>Estaciones</h2>
+          <StationPreview radio={radio} station={pointed} />
           <button
             type="button"
             className="edit-stations"
@@ -225,6 +245,10 @@ export function App() {
               aria-pressed={isOn && radio.current === index}
               disabled={busy || !station.available}
               onClick={() => void tune(index)}
+              onMouseEnter={() => setPointed(index)}
+              onMouseLeave={() => setPointed(null)}
+              onFocus={() => setPointed(index)}
+              onBlur={() => setPointed(null)}
             >
               <StationPicture station={station} index={index} />
               <span className="station-name">

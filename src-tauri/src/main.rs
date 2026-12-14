@@ -34,6 +34,24 @@ fn tune(station: usize, radio: State<'_, Radio>) {
     radio.order(Order::Tune(station));
 }
 
+/// The volume chosen in the main window, from 0 to 100.
+#[tauri::command]
+fn set_volume(volume: u8, radio: State<'_, Radio>) {
+    radio.order(Order::SetVolume(volume.min(100)));
+}
+
+/// What a station is playing right now, to show it without tuning it.
+#[tauri::command]
+fn on_air(station: usize, radio: State<'_, Radio>) -> Option<clock::Track> {
+    radio.on_air(station)
+}
+
+/// How far a station is into its song, for the progress bar.
+#[tauri::command]
+fn position(station: usize, radio: State<'_, Radio>) -> Option<u64> {
+    radio.position(station)
+}
+
 #[tauri::command]
 fn turn_off(radio: State<'_, Radio>) {
     radio.order(Order::TurnOff);
@@ -256,6 +274,9 @@ fn main() -> Result<(), tauri::Error> {
         .invoke_handler(tauri::generate_handler![
             radio_state,
             tune,
+            set_volume,
+            on_air,
+            position,
             turn_off,
             refresh,
             retry,

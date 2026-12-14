@@ -344,15 +344,147 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
   margin-bottom: 10px;
 }
 
 .stations-title h2 {
+  flex: none;
   font-size: 0.95rem;
   font-weight: 600;
 }
 
+/* What the station under the mouse plays now: beside the title, never on its picture. */
+.preview {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.preview-hint {
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-where {
+  flex: none;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.preview-cover {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--panel);
+  object-fit: contain;
+}
+
+.preview-song {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-song b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.preview .spotify-logo {
+  width: 74px;
+}
+
+/* The bar of the song: only to look at. */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 380px;
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface);
+}
+
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform-origin: left;
+  transition: transform 500ms linear;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.volume-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.volume-icon .speaker {
+  fill: currentColor;
+  stroke: none;
+}
+
+.volume input {
+  width: 150px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.volume-number {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.pill.primary:hover:not(:disabled) {
+  border-color: #ff5773;
+  background: #ff5773;
+}
+
 .edit-stations {
+  flex: none;
   padding: 2px 4px;
   background: transparent;
   color: var(--muted);
@@ -452,6 +584,10 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .on-air.playing {
     animation: none;
+  }
+
+  .progress-bar > span {
+    transition: none;
   }
 
   .station > img,
@@ -750,6 +886,26 @@ main.editor {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.editor-move {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.editor-move button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 0.95rem;
+}
+
+.editor-move button:hover:not(:disabled) {
+  background: var(--surface);
 }
 
 .editor-add {

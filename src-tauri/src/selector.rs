@@ -52,6 +52,10 @@ struct View<'a> {
     stations: &'a [StationView],
     center: usize,
     selected: bool,
+    /// The station being heard (or tuned), to say whether the one in the center already plays.
+    current: Option<usize>,
+    /// Stations play while going through them; otherwise when the key is let go.
+    live: bool,
     refresh: Refresh,
     volume: u8,
     /// What the station in the center is playing right now.
@@ -168,7 +172,8 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
         };
         // These only fail while the app is closing.
         if open {
-            let _ = window.emit_to(WINDOW, "selector", choice.view(&radio, &snapshot));
+            let view = choice.view(&radio, &snapshot, live);
+            let _ = window.emit_to(WINDOW, "selector", view);
             if !was_open {
                 let _ = show(&window);
             }
@@ -348,7 +353,7 @@ impl Choice {
         (changed && is_ready(snapshot)).then_some(self.center)
     }
 
-    fn view<'a>(&self, radio: &Radio, snapshot: &'a Snapshot) -> View<'a> {
+    fn view<'a>(&self, radio: &Radio, snapshot: &'a Snapshot, live: bool) -> View<'a> {
         let is_current = snapshot.current == Some(self.center);
         let selected = self.moved || is_current;
         let heard = snapshot.track.clone().filter(|_| is_current);
@@ -358,6 +363,8 @@ impl Choice {
             stations: &snapshot.stations,
             center: self.center,
             selected,
+            current: snapshot.current,
+            live,
             refresh: snapshot.refresh,
             volume: self.volume.unwrap_or(snapshot.volume),
             track: heard

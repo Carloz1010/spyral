@@ -14,6 +14,7 @@ import appLogo from "./assets/spyral-logo.svg";
 import { SpotifyImage } from "./SpotifyImage";
 import { SpotifyLogo } from "./SpotifyLogo";
 import { StationIcon } from "./StationIcon";
+import { OnAir } from "./Swirl";
 import { stationLooks } from "./stationLooks";
 import "./selector.css";
 
@@ -117,6 +118,7 @@ export function Selector() {
       {view.selected ? (
         <h1 key={view.center} className="playlist fade-in">
           {view.stations[view.center]?.name}
+          <TuneState view={view} />
         </h1>
       ) : (
         <h1 className="fade-in">Radio apagada</h1>
@@ -192,6 +194,32 @@ export function Selector() {
 }
 
 const LIKE_LABEL = "♥ Me gusta";
+
+/** Whether the station in the center is already heard, coming, or only shown. */
+function TuneState({ view }: { view: SelectorView }) {
+  const here = view.current === view.center;
+  if (here && view.status === "on") {
+    return (
+      <span className="tune-state on">
+        <OnAir playing />
+        Sonando
+      </span>
+    );
+  }
+  if (here && view.status === "tuning") {
+    return (
+      <span className="tune-state">
+        <OnAir playing={false} />
+        Sintonizando…
+      </span>
+    );
+  }
+  return (
+    <span className="tune-state">
+      {view.live ? "Detente para escuchar" : "Suelta la tecla para escuchar"}
+    </span>
+  );
+}
 
 /**
  * A text that changes without moving what is around it: it always takes the room of the longest
