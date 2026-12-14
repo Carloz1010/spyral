@@ -6,6 +6,13 @@ interface Message {
   canRetry: boolean;
 }
 
+/** What the main window says beside «Actualizar» when it is over. */
+export const refreshResults = {
+  done: "✓ Playlists al día",
+  failed: "No se pudieron actualizar",
+};
+
+/** Short, for the strip. */
 export const refreshMessages: Record<Refresh, string> = {
   idle: "Actualizar",
   running: "Actualizando…",

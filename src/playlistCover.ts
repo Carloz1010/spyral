@@ -7,13 +7,17 @@ const SERVICE = "https://open.spotify.com/oembed?url=";
 const CHECK_MS = 60_000;
 const A_DAY_MS = 24 * 60 * 60_000;
 const STORAGE_KEY = "playlist-covers";
+/** When each station was last asked for, shared by both windows and kept between launches. */
+const ASKED_KEY = "playlist-covers-asked";
+/** When Spotify says too many questions were sent, nothing is asked for this long. */
+const BUSY_KEY = "playlist-covers-busy-until";
+const BUSY_MS = 10 * 60_000;
 /** Sent to this window when a picture changes. */
 const CHANGED = "playlist-covers-changed";
 
 /** The last known pictures, kept between one day and the next. */
 let covers = readSaved();
-/** When each station was asked for, to not repeat it too often. */
-const askedAt = new Map<string, number>();
+
 
 // The other window of the app found a new picture.
 window.addEventListener("storage", (event) => {
@@ -25,8 +29,11 @@ window.addEventListener("storage", (event) => {
 /** Without a picture it asks every minute; with one, every day, in case it changed. */
 function lookForCover(uri: string): void {
   const wait = covers.has(uri) ? A_DAY_MS : CHECK_MS;
+  const askedAt = readAsked();
   if (Date.now() - (askedAt.get(uri) ?? -Infinity) < wait) return;
+  if (Date.now() < Number(localStorage.getItem(BUSY_KEY))) return;
   askedAt.set(uri, Date.now());
+  localStorage.setItem(ASKED_KEY, JSON.stringify([...askedAt]));
   // The station keeps the picture it had, or its own icon.
   requestCover(uri).catch(() => undefined);
 }
@@ -36,6 +43,10 @@ async function requestCover(uri: string): Promise<void> {
   const id = uri.split(":").at(-1) ?? "";
   const page = `https://open.spotify.com/playlist/${id}`;
   const response = await fetch(SERVICE + encodeURIComponent(page));
+  if (response.status === 429) {
+    localStorage.setItem(BUSY_KEY, String(Date.now() + BUSY_MS));
+    return;
+  }
   const data: unknown = await response.json();
   if (
     typeof data !== "object" ||
@@ -61,6 +72,24 @@ function readSaved(): Map<string, string> {
     // Damaged: they are asked for again.
     return new Map();
   }
+}
+
+function readAsked(): Map<string, number> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(ASKED_KEY) ?? "[]");
+    return new Map(Array.isArray(saved) ? saved.filter(isAsked) : []);
+  } catch {
+    return new Map();
+  }
+}
+
+function isAsked(entry: unknown): entry is [string, number] {
+  return (
+    Array.isArray(entry) &&
+    entry.length === 2 &&
+    typeof entry[0] === "string" &&
+    typeof entry[1] === "number"
+  );
 }
 
 function isCover(entry: unknown): entry is [string, string] {
@@ -106,8 +135,8 @@ export function preloadCovers(uris: string[]): void {
 
 /** Asks again for all the pictures now. */
 export function refreshCovers(): void {
-  const uris = [...askedAt.keys()];
-  askedAt.clear();
+  const uris = [...readAsked().keys()];
+  localStorage.removeItem(ASKED_KEY);
   uris.forEach(lookForCover);
 }
 

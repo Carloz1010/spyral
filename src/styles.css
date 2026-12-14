@@ -113,7 +113,10 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 1100px;
   min-height: 100%;
+  margin: 0 auto;
   padding: 4px 22px 18px;
   overflow: hidden;
 }
@@ -274,8 +277,9 @@ button:disabled {
   cursor: default;
 }
 
+/* White, so it is never mistaken for the red of the station that plays. */
 button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -285,6 +289,16 @@ button:focus-visible {
   border-radius: 999px;
   background: transparent;
   font-size: 0.9rem;
+}
+
+.refresh-result {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.refresh-result.failed {
+  color: var(--accent);
 }
 
 .pill:hover:not(:disabled) {
@@ -394,6 +408,18 @@ button:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* The keyboard's ring goes around the picture, outside the red one of the station that plays. */
+.station:focus-visible {
+  outline: none;
+}
+
+.station:focus-visible > img,
+.station:focus-visible > .own-picture {
+  box-shadow:
+    0 0 0 7px var(--background),
+    0 0 0 9px var(--text);
+}
+
 .station[aria-pressed="true"] .station-name {
   color: var(--accent);
 }
@@ -431,6 +457,41 @@ button:focus-visible {
   .station > img,
   .own-picture {
     transition: none;
+  }
+}
+
+/* Big or maximized window: everything grows a little and stays in the middle. */
+@media (min-width: 1000px) and (min-height: 720px) {
+  .stage {
+    justify-content: center;
+    padding-bottom: 40px;
+  }
+
+  .hero {
+    gap: 32px;
+    margin-bottom: 28px;
+  }
+
+  .cover {
+    width: 260px;
+    height: 260px;
+  }
+
+  .song-title {
+    font-size: 3.2rem;
+  }
+
+  .hero-sub {
+    font-size: 1.2rem;
+  }
+
+  .stations {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 16px;
+  }
+
+  .station-name {
+    font-size: 1.05rem;
   }
 }
 

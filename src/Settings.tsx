@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  accountName,
+  account,
   connect,
   disconnect,
   type LikeStatus,
@@ -152,6 +152,8 @@ type Link =
   | { kind: "checking" }
   | { kind: "connected"; name: string }
   | { kind: "waiting" }
+  /** There is a permission, but Spotify cannot be asked right now. */
+  | { kind: "unreachable"; problem: LikeStatus }
   | { kind: "disconnected"; problem: LikeStatus | null };
 
 function Likes({
@@ -164,20 +166,27 @@ function Likes({
   const [link, setLink] = useState<Link>({ kind: "checking" });
   const [draft, setDraft] = useState("");
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!clientId) return;
     let gone = false;
     setLink({ kind: "checking" });
-    void accountName().then((name) => {
+    void account().then(({ name, problem }) => {
       if (gone) return;
-      setLink(
-        name ? { kind: "connected", name } : { kind: "disconnected", problem: null },
-      );
+      if (name) {
+        setLink({ kind: "connected", name });
+      } else if (problem === "busy" || problem === "offline" || problem === "failed") {
+        // Only Spotify's answer is missing: the permission is still there.
+        setLink({ kind: "unreachable", problem });
+      } else {
+        const shown = problem === "notConnected" ? null : (problem ?? null);
+        setLink({ kind: "disconnected", problem: shown });
+      }
     });
     return () => {
       gone = true;
     };
-  }, [clientId]);
+  }, [clientId, attempt]);
 
   if (!clientId) {
     return (
@@ -265,6 +274,23 @@ function Likes({
           </button>
         </>
       )}
+      {link.kind === "unreachable" && (
+        <>
+          <p className="state">Conectada</p>
+          <p className="problem">
+            {link.problem === "offline"
+              ? "Sin internet: no se pudo comprobar con Spotify."
+              : likeMessages[link.problem]}
+          </p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Comprobar de nuevo
+          </button>
+        </>
+      )}
       {link.kind === "disconnected" && (
         <>
           <p className="state">Sin conectar</p>
@@ -293,6 +319,8 @@ function connectProblem(problem: LikeStatus): string {
     return "Tu cuenta no está agregada a la app. Agrégala en «User Management» del panel de Spotify.";
   }
   if (problem === "offline") return "Sin internet. Inténtalo de nuevo.";
+  if (problem === "busy") return likeMessages.busy;
+  if (problem === "expired") return "El permiso venció o se quitó en Spotify. Vuelve a conectar.";
   return "No se pudo conectar. Revisa el Client ID y la Redirect URI, y vuelve a intentarlo.";
 }
 

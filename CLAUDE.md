@@ -11,6 +11,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Tauri 2 (con su función `tray-icon` para el ícono junto al reloj). Rust: tecla global, proceso de Soloist, lógica de radio. React + TypeScript + Vite: solo interfaz.
 - Audio: Spotify Soloist, controlado por su WebSocket local. No usar Web Playback SDK ni librerías no oficiales.
 - Me gusta: API web oficial de Spotify (PKCE, sin client secret), llamada desde la interfaz con `fetch`; Rust solo recibe la respuesta en 127.0.0.1, abre el navegador y guarda el permiso. Cada persona usa su propia app del panel de Spotify (nivel Personal: dueño con Premium + 5 personas).
+- Si Spotify responde 429 (demasiadas preguntas), Spyral espera lo que pide antes de volver a preguntar, recuerda unos minutos si cada canción está en Me gusta y pide las portadas una vez al día aunque se reinicie. Un 429 o no tener internet nunca se muestra como «Sin conectar».
 - Versión instalada de Soloist: 2.0.0.24. **Caduca el 11 de marzo de 2027**; descargar la nueva antes y actualizar esta línea.
 - Librerías de Rust aprobadas: `tungstenite`, `keyring`, `rand`, `serde`, `serde_json`, `windows-sys` (solo para el teclado).
 - Documentación: https://developer.spotify.com/documentation/soloist. Consultarla antes de usar un comando; no inventar.

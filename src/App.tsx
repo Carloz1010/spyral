@@ -1,7 +1,7 @@
 import { emit, listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isLiked, like, likeMessages } from "./likes";
-import { failureMessages, refreshMessages } from "./messages";
+import { failureMessages, refreshResults } from "./messages";
 import { refreshCovers, usePlaylistCover } from "./playlistCover";
 import {
   openInSpotify,
@@ -189,8 +189,17 @@ export function App() {
                 disabled={busy || isRefreshing}
                 onClick={() => void refresh()}
               >
-                {refreshMessages[radio.refresh]}
+                {radio.refresh === "running" ? "Actualizando…" : "Actualizar"}
               </button>
+              {/* The result goes beside the button, which keeps its name. */}
+              {(radio.refresh === "done" || radio.refresh === "failed") && (
+                <span
+                  className={`refresh-result ${radio.refresh}`}
+                  role="status"
+                >
+                  {refreshResults[radio.refresh]}
+                </span>
+              )}
             </p>
           </div>
         </section>
@@ -291,8 +300,24 @@ function StationPicture({ station, index }: { station: Station; index: number })
   );
 }
 
+/** While tuning, the picture of the station that is coming. */
+function TuningPicture({ radio, index }: { radio: Snapshot; index: number }) {
+  const station = radio.stations[index];
+  const cover = usePlaylistCover(station?.uri ?? "");
+  return (
+    <SpotifyImage className="cover" src={cover} alt="">
+      <div className="cover no-picture">
+        <img className="app-logo" src={appLogo} alt="" />
+      </div>
+    </SpotifyImage>
+  );
+}
+
 /** The cover of the song, or Spyral's logo while nothing plays. */
 function HeroPicture({ radio }: { radio: Snapshot }) {
+  if (!radio.track && radio.status === "tuning" && radio.current !== null) {
+    return <TuningPicture radio={radio} index={radio.current} />;
+  }
   if (!radio.track) {
     return (
       <div className="cover no-picture">
@@ -331,13 +356,14 @@ function Display({ radio }: { radio: Snapshot }) {
 
   const station =
     radio.current === null ? null : (radio.stations[radio.current] ?? null);
+  const onStation = station ? ` · ${station.name}` : "";
   if (radio.track) {
     const label =
       radio.status === "tuning"
         ? radio.refresh === "running"
           ? "Actualizando playlists…"
-          : "Sintonizando…"
-        : `Sonando${station ? ` · ${station.name}` : ""}`;
+          : `Sintonizando${onStation}`
+        : `Sonando${onStation}`;
     return (
       <div className="hero-text">
         <p className="on-air-label">
@@ -350,6 +376,22 @@ function Display({ radio }: { radio: Snapshot }) {
         <p className="hero-sub" title={radio.track.artist}>
           {radio.track.artist}
         </p>
+      </div>
+    );
+  }
+
+  // Between two stations: the one coming is already named.
+  if (radio.status === "tuning" && station && radio.refresh !== "running") {
+    return (
+      <div className="hero-text">
+        <p className="on-air-label">
+          <OnAir playing />
+          Sintonizando…
+        </p>
+        <h1 className="song-title" title={station.name}>
+          {station.name}
+        </h1>
+        <p className="hero-sub">Entrando en la canción que suena ahora.</p>
       </div>
     );
   }

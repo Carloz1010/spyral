@@ -171,15 +171,41 @@ export function Selector() {
           </span>
         )}
         <span className="hint">
-          <kbd>R</kbd> {refreshMessages[view.refresh]}
+          <kbd>R</kbd>{" "}
+          <StableLabel
+            shown={refreshMessages[view.refresh]}
+            all={Object.values(refreshMessages)}
+          />
         </span>
         <span
           className={liked === "saved" || liked === "already" ? "hint liked" : "hint"}
         >
-          <kbd>Q</kbd> {liked ? likeShortMessages[liked] : "♥ Me gusta"}
+          <kbd>Q</kbd>{" "}
+          <StableLabel
+            shown={liked ? likeShortMessages[liked] : LIKE_LABEL}
+            all={[LIKE_LABEL, ...Object.values(likeShortMessages)]}
+          />
         </span>
       </div>
     </div>
+  );
+}
+
+const LIKE_LABEL = "♥ Me gusta";
+
+/**
+ * A text that changes without moving what is around it: it always takes the room of the longest
+ * text it can show.
+ */
+function StableLabel({ shown, all }: { shown: string; all: string[] }) {
+  return (
+    <span className="stable-label">
+      {[...new Set([shown, ...all])].map((text) => (
+        <span key={text} className={text === shown ? undefined : "ghost"}>
+          {text}
+        </span>
+      ))}
+    </span>
   );
 }
 

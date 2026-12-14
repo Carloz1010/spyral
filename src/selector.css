@@ -299,6 +299,19 @@ img.tile {
   color: #ff3b5c;
 }
 
+/* Every text the hint can show sits in the same place; only the current one is seen. */
+.stable-label {
+  display: inline-grid;
+}
+
+.stable-label > span {
+  grid-area: 1 / 1;
+}
+
+.stable-label > .ghost {
+  visibility: hidden;
+}
+
 .now-heart {
   flex: none;
   width: 30px;
