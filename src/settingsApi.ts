@@ -10,6 +10,8 @@ export interface Settings {
   deviceName: string;
   /** The app the person created in Spotify's dashboard; empty until then. */
   clientId: string;
+  /** Stations play while the person goes through them in the strip. */
+  liveTuning: boolean;
   /** Like "0.1.0-beta". */
   version: string;
 }
@@ -19,6 +21,8 @@ export const setSelectorKey = (key: string) =>
   invoke<void>("set_selector_key", { key });
 export const setVolumeStep = (step: number) =>
   invoke<void>("set_volume_step", { step });
+export const setLiveTuning = (on: boolean) =>
+  invoke<void>("set_live_tuning", { on });
 export const setAutostart = (on: boolean) =>
   invoke<void>("set_autostart", { on });
 export const setClientId = (clientId: string) =>

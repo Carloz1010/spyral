@@ -54,7 +54,11 @@ const NEXT_CHECK: Duration = Duration::from_secs(60 * 60);
 const LOGIN_RETRY_WAIT: Duration = Duration::from_secs(2);
 
 pub enum Order {
+    /// Also brings the music back after `Hush` when it is the station already playing.
     Tune(usize),
+    /// The person is going through the stations: the music fades out and keeps playing in
+    /// silence until a station is chosen.
+    Hush,
     TurnOff,
     /// The volume the person chose with the selector, from 0 to 100.
     SetVolume(u8),
@@ -211,6 +215,7 @@ impl Radio {
             pending: None,
             result_until: None,
             playing: None,
+            hushed: false,
         };
         *lock(&self.config) = config.clone();
         let thread = std::thread::spawn(move || match config {
@@ -385,6 +390,8 @@ struct Engine {
     /// When to stop showing the result of a manual update.
     result_until: Option<Instant>,
     playing: Option<Playing>,
+    /// Silenced by `Hush`: nothing raises the volume until a station is tuned.
+    hushed: bool,
 }
 
 impl Engine {
@@ -453,6 +460,7 @@ impl Engine {
         self.show_preparing();
         let mut soloist = Soloist::start()?;
         self.volume.on_new_soloist();
+        self.hushed = false;
         soloist.send(self.volume.mute())?;
         self.wait_login(&mut soloist)?;
         if lock(&self.timelines).is_empty() {
@@ -488,6 +496,7 @@ impl Engine {
             if let Some(order) = last.or(pending) {
                 match order {
                     Order::Tune(station) => self.tune(&mut soloist, station)?,
+                    Order::Hush => self.hush(&mut soloist)?,
                     Order::TurnOff => self.turn_off(&mut soloist)?,
                     Order::Refresh => self.refresh_all(&mut soloist)?,
                     Order::SetVolume(_) | Order::Retry => {}
@@ -671,7 +680,9 @@ impl Engine {
                 self.pause(soloist)?;
             }
         }
-        soloist.send(self.volume.restore())?;
+        if !self.hushed {
+            soloist.send(self.volume.restore())?;
+        }
         Ok(all_read)
     }
 
@@ -715,6 +726,11 @@ impl Engine {
                 Order::SetVolume(volume) => {
                     self.volume.pick(volume);
                     self.show_volume();
+                    false
+                }
+                // The check is already silent; it only has to stay that way afterwards.
+                Order::Hush => {
+                    self.hushed = true;
                     false
                 }
                 Order::TurnOff => !is_off,
@@ -874,6 +890,12 @@ impl Engine {
     /// Volume down -> play -> wait for the song -> seek -> volume up, little by little.
     fn tune(&mut self, soloist: &mut Soloist, station: usize) -> Result<(), Stop> {
         let same = self.playing.as_ref().is_some_and(|p| p.station == station);
+        let was_hushed = std::mem::take(&mut self.hushed);
+        if same && was_hushed {
+            // Back to the station that was playing in silence: only the volume comes back.
+            self.volume.start_rise(Instant::now());
+            return Ok(());
+        }
         if same || !self.is_available(station) {
             return Ok(());
         }
@@ -1055,7 +1077,17 @@ impl Engine {
         Ok(None)
     }
 
+    /// Fades the music out without stopping it, while the person goes through the stations.
+    fn hush(&mut self, soloist: &mut Soloist) -> Result<(), Stop> {
+        if self.playing.is_none() || self.hushed {
+            return Ok(());
+        }
+        self.hushed = true;
+        self.fade_out(soloist)
+    }
+
     fn turn_off(&mut self, soloist: &mut Soloist) -> Result<(), Stop> {
+        self.hushed = false;
         let was_playing = self.playing.is_some();
         self.show_off();
         if was_playing {
@@ -1210,7 +1242,7 @@ impl Engine {
     fn set_volume(&mut self, soloist: &mut Soloist, volume: u8) -> Result<(), Stop> {
         self.volume.pick(volume);
         self.show_volume();
-        if self.playing.is_some() && !self.volume.is_rising() {
+        if self.playing.is_some() && !self.volume.is_rising() && !self.hushed {
             soloist.send(self.volume.restore())?;
         }
         Ok(())

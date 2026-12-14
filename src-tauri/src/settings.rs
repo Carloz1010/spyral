@@ -20,6 +20,8 @@ pub struct Settings {
     pub volume_step: u8,
     /// Empty until the person pastes the one of their app in Spotify's dashboard.
     pub client_id: String,
+    /// Stations play while the person goes through them, without letting go of the key.
+    pub live_tuning: bool,
 }
 
 impl Settings {
@@ -29,6 +31,7 @@ impl Settings {
             key: default_key.to_owned(),
             volume_step: DEFAULT_VOLUME_STEP,
             client_id: String::new(),
+            live_tuning: true,
         };
         let saved = folder
             .and_then(|folder| std::fs::read_to_string(folder.join(FILE)).ok())
@@ -46,10 +49,14 @@ impl Settings {
             .filter(|step| VOLUME_STEPS.contains(step))
             .unwrap_or(defaults.volume_step);
         let client_id = saved["clientId"].as_str().unwrap_or_default().to_owned();
+        let live_tuning = saved["liveTuning"]
+            .as_bool()
+            .unwrap_or(defaults.live_tuning);
         Self {
             key,
             volume_step,
             client_id,
+            live_tuning,
         }
     }
 
@@ -86,6 +93,12 @@ impl Saved {
             .lock()
             .map_or(DEFAULT_VOLUME_STEP, |settings| settings.volume_step)
     }
+
+    pub fn live_tuning(&self) -> bool {
+        self.settings
+            .lock()
+            .map_or(true, |settings| settings.live_tuning)
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +117,7 @@ mod tests {
         let settings = Settings::load(Some(&folder), "Tab");
         assert_eq!(settings.key, "Tab");
         assert_eq!(settings.volume_step, 5);
+        assert!(settings.live_tuning);
     }
 
     #[test]
@@ -113,6 +127,7 @@ mod tests {
             key: "F9".into(),
             volume_step: 10,
             client_id: "0123456789abcdef0123456789abcdef".into(),
+            live_tuning: false,
         };
         chosen.save(Some(&folder)).unwrap();
         assert_eq!(Settings::load(Some(&folder), "Tab"), chosen);

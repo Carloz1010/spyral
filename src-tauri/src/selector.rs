@@ -19,6 +19,9 @@ const WINDOW: &str = "selector";
 const HEIGHT: f64 = 364.0;
 /// A song can end while the strip is open.
 const REFRESH: Duration = Duration::from_millis(250);
+/// With live tuning, how long the strip has to rest on a station before it plays. Going quickly
+/// through several stations does not load each one.
+const DWELL: Duration = Duration::from_millis(400);
 /// How long the "Spyral is ready" notice stays at the top, fading in and out included.
 const NOTICE_TIME: Duration = Duration::from_millis(3300);
 /// The first reading of the playlists can take a while; after this the notice is dropped.
@@ -84,9 +87,12 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
     let mut choice = Choice::default();
     let mut open = false;
     let mut notice = Notice::Waiting(Instant::now());
+    // With live tuning: when the station in the center will start playing.
+    let mut dwell: Option<Instant> = None;
     loop {
         let busy = open || !matches!(notice, Notice::Done);
-        let Ok(signal) = next_signal(inbox, busy) else {
+        let wait = dwell.map(|until| until.saturating_duration_since(Instant::now()));
+        let Ok(signal) = next_signal(inbox, busy, wait) else {
             return;
         };
         let snapshot = radio.snapshot();
@@ -94,13 +100,41 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
         if signal.is_some() {
             notice = Notice::Done;
         }
+        let live = app.state::<Saved>().live_tuning();
         match signal {
-            Some(Signal::Open) => choice.open(&snapshot),
-            Some(Signal::Left) => choice.step(&snapshot, false),
-            Some(Signal::Right) => choice.step(&snapshot, true),
+            Some(Signal::Open) => {
+                dwell = None;
+                choice.open(&snapshot);
+            }
+            Some(signal @ (Signal::Left | Signal::Right)) => {
+                let before = (choice.center, choice.moved);
+                choice.step(&snapshot, signal == Signal::Right);
+                if live && (choice.center, choice.moved) != before {
+                    // The music goes quiet at the first arrow and waits for the person to stop.
+                    if !choice.hushed && snapshot.status == Status::On {
+                        radio.order(Order::Hush);
+                        choice.hushed = true;
+                    }
+                    dwell = Some(Instant::now() + DWELL);
+                }
+            }
+            Some(Signal::Accept) if live => {
+                dwell = None;
+                // What is in the center stays; if it was still waiting, it plays now.
+                if choice.moved {
+                    radio.order(Order::Tune(choice.center));
+                }
+            }
             Some(Signal::Accept) => {
                 if let Some(station) = choice.accepted(&snapshot) {
                     radio.order(Order::Tune(station));
+                }
+            }
+            Some(Signal::Cancel) => {
+                dwell = None;
+                // The music that went quiet comes back.
+                if let (true, Some(current)) = (choice.hushed, snapshot.current) {
+                    radio.order(Order::Tune(current));
                 }
             }
             Some(signal @ (Signal::VolumeUp | Signal::VolumeDown)) if is_ready(&snapshot) => {
@@ -110,16 +144,19 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
                 radio.order(Order::SetVolume(volume));
             }
             Some(Signal::Like) => like(app, &snapshot),
-            Some(Signal::TurnOff) if is_ready(&snapshot) => radio.order(Order::TurnOff),
+            Some(Signal::TurnOff) if is_ready(&snapshot) => {
+                dwell = None;
+                radio.order(Order::TurnOff);
+            }
             Some(Signal::Refresh) if is_ready(&snapshot) => radio.order(Order::Refresh),
-            Some(
-                Signal::TurnOff
-                | Signal::Refresh
-                | Signal::VolumeUp
-                | Signal::VolumeDown
-                | Signal::Cancel,
-            )
+            Some(Signal::TurnOff | Signal::Refresh | Signal::VolumeUp | Signal::VolumeDown)
             | None => {}
+        }
+        if dwell.is_some_and(|until| Instant::now() >= until) {
+            dwell = None;
+            if open {
+                radio.order(Order::Tune(choice.center));
+            }
         }
         let was_open = open;
         // Only a key opens or closes the strip; a tick of the clock leaves it as it was.
@@ -182,12 +219,18 @@ fn show_notice(
     Notice::Showing(since)
 }
 
-/// While the strip is open, `None` means it is time to refresh it. An error means the app closed.
-fn next_signal(inbox: &Receiver<Signal>, open: bool) -> Result<Option<Signal>, RecvTimeoutError> {
+/// While the strip is open, `None` means it is time to refresh it (or that the wait for a
+/// station to play is over). An error means the app closed.
+fn next_signal(
+    inbox: &Receiver<Signal>,
+    open: bool,
+    dwell: Option<Duration>,
+) -> Result<Option<Signal>, RecvTimeoutError> {
     if !open {
         return Ok(Some(inbox.recv()?));
     }
-    match inbox.recv_timeout(REFRESH) {
+    let timeout = dwell.map_or(REFRESH, |dwell| dwell.min(REFRESH));
+    match inbox.recv_timeout(timeout) {
         Ok(signal) => Ok(Some(signal)),
         Err(RecvTimeoutError::Timeout) => Ok(None),
         Err(closed) => Err(closed),
@@ -244,6 +287,8 @@ struct Choice {
     moved: bool,
     /// The last volume asked for while the strip is open.
     volume: Option<u8>,
+    /// With live tuning, the music was silenced while going through the stations.
+    hushed: bool,
 }
 
 impl Choice {
@@ -251,6 +296,7 @@ impl Choice {
     fn open(&mut self, snapshot: &Snapshot) {
         self.moved = false;
         self.volume = None;
+        self.hushed = false;
         if let Some(current) = snapshot.current {
             self.center = current;
         }
@@ -374,8 +420,10 @@ mod tests {
             center: 2,
             moved: true,
             volume: None,
+            hushed: true,
         };
         choice.open(&radio);
+        assert!(!choice.hushed);
         assert_eq!(choice.accepted(&radio), None);
         choice.step(&radio, true);
         assert_eq!(choice.accepted(&radio), Some(2));

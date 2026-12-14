@@ -59,7 +59,7 @@ La primera vez Spyral dirá "Falta conectar tu cuenta":
 Spyral vive en el ícono junto al reloj. Cerrar la ventana solo la esconde; para salir usa **Salir** en el menú del ícono.
 
 - **Mantén Tab** más de un segundo: se abre el selector de estaciones.
-- **← →**: cambiar de estación. Al **soltar Tab** suena la elegida.
+- **← →**: cambiar de estación. Al detenerte en una suena enseguida, sin soltar Tab; al soltarlo se queda. (Si prefieres que cambie solo al soltar Tab, desactiva «Sonar mientras recorres las estaciones» en Configuración.)
 - Con el selector abierto:
   - **↑ ↓** suben y bajan el volumen.
   - **A** apaga la radio.

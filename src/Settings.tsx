@@ -15,6 +15,7 @@ import {
   type Settings as SettingsData,
   selectorKeyName,
   setAutostart,
+  setLiveTuning,
   setClientId,
   setSelectorKey,
   setVolumeStep,
@@ -65,6 +66,23 @@ export function Settings({ onBack }: { onBack: () => void }) {
             save(setSelectorKey(key), "No se pudo guardar la tecla.")
           }
         />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.liveTuning}
+            onChange={(event) =>
+              save(
+                setLiveTuning(event.target.checked),
+                "No se pudo guardar el cambio.",
+              )
+            }
+          />
+          Sonar mientras recorres las estaciones
+        </label>
+        <p>
+          Al detenerte en una estación empieza a sonar, sin soltar la tecla.
+          Apagado, cambia solo al soltarla.
+        </p>
       </section>
 
       <section>

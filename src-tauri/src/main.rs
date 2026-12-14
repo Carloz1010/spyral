@@ -91,6 +91,7 @@ struct SettingsView {
     device_name: &'static str,
     /// The app the person created in Spotify's dashboard, for Liked Songs.
     client_id: String,
+    live_tuning: bool,
     version: String,
 }
 
@@ -107,6 +108,7 @@ fn get_settings(app: tauri::AppHandle, saved: State<'_, Saved>) -> Result<Settin
         autostart: autostart::is_on(),
         device_name: soloist::DEVICE_NAME,
         client_id: settings.client_id.clone(),
+        live_tuning: settings.live_tuning,
         version: app.package_info().version.to_string(),
     })
 }
@@ -131,6 +133,11 @@ fn set_client_id(client_id: String, saved: State<'_, Saved>) -> Result<(), Strin
     }
     saved.change(|settings| settings.client_id = client_id)?;
     login::forget_spotify_token()
+}
+
+#[tauri::command]
+fn set_live_tuning(on: bool, saved: State<'_, Saved>) -> Result<(), String> {
+    saved.change(|settings| settings.live_tuning = on)
 }
 
 #[tauri::command]
@@ -256,6 +263,7 @@ fn main() -> Result<(), tauri::Error> {
             get_settings,
             set_selector_key,
             set_volume_step,
+            set_live_tuning,
             set_autostart,
             pair_account,
             set_client_id,
