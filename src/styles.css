@@ -293,3 +293,165 @@ button:focus-visible {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* The Soloist setup assistant: it takes the whole window while Soloist cannot start. */
+main.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 660px;
+  height: auto;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.setup header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.setup header img {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.setup header p,
+.setup li p,
+.setup-note {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.setup header h1 {
+  margin-bottom: 2px;
+  font-size: 1.3rem;
+}
+
+.setup ol {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.setup li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.setup li > div {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.setup li > .setup-action {
+  flex: none;
+  min-width: 0;
+}
+
+.setup h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.setup-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.setup li.done .setup-mark {
+  background: var(--accent);
+}
+
+.setup-ready {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.setup button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.setup button:hover:not(:disabled) {
+  background: #4a4a56;
+}
+
+.setup button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.setup .key {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.setup .key input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--surface);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}
+
+.setup .key input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.setup footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.setup button.setup-check {
+  padding: 10px 22px;
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.setup button.setup-check:hover:not(:disabled) {
+  background: #ff5773;
+}
+
+.setup button.setup-link {
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.setup button.setup-link:hover {
+  background: none;
+  color: var(--text);
+}

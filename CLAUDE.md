@@ -29,6 +29,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Secuencia fija: bajar el volumen poco a poco hasta 0 → play → esperar `track_changed` → seek → subir el volumen poco a poco. Sin estática: se probó y no gustó.
 - La ventana nunca roba el foco a la app o juego activo. La ventana principal arranca oculta y sin foco (`"focus": false`); solo lo toma al abrirla a propósito.
 - Al abrir Spyral (también al iniciar Windows), cuando la radio queda lista aparece arriba un aviso de unos 3 s: «Spyral está lista · Mantén Tab para elegir estación», o el problema si hay uno. Usa la ventana de la franja, no roba el foco y cede si se pulsa la tecla del selector.
+- Si falta Soloist o su clave, caducó o Spotify rechazó la clave, la ventana principal muestra un asistente de 3 pasos: abrir la página oficial de descarga, crear y abrir `%USERPROFILE%\Soloist` (también vale soloist.exe en una subcarpeta, como deja "Extraer todo"), pegar la clave en un campo oculto que la guarda directo en el Administrador de credenciales, y «Comprobar».
 - Animación pedida por el usuario: en la franja, al cambiar de estación las portadas se deslizan y la elegida crece (240 ms), y el nombre y la canción aparecen con un fundido. Al abrir la franja no hay deslizamiento. Respeta "reducir movimiento" de Windows.
 
 ## Reglas de Spotify (obligatorias)
@@ -42,6 +43,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 ## Seguridad
 - La API key de Soloist y el permiso de Spotify (refresh token, dura 180 días) van en el Administrador de credenciales de Windows; nunca en código, logs ni git. El Client ID va en `settings.json`.
 - El WebSocket escucha solo en 127.0.0.1.
+- Solo las copias de prueba (debug) aceptan `SPYRAL_TEST_SOLOIST_HOME` y `SPYRAL_TEST_CREDENTIAL` (solo nombres `spyral-test/...`), para probar sin tocar el Soloist ni la clave reales. La app instalada las ignora.
 - El detector de teclado solo reacciona a las teclas configuradas; nunca guarda ni registra otras.
 
 ## Forma de trabajar

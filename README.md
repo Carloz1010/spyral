@@ -13,33 +13,12 @@ La idea es descubrir canciones por casualidad dejando sonar una estación, fuera
 - **Windows 10 u 11.**
 - **Spotify Premium.** Soloist no funciona con cuentas gratis.
 - **Tu propia clave de Soloist.** Soloist es el reproductor oficial de Spotify para desarrolladores que usa Spyral para sonar. La clave es personal: no la compartas ni la pidas prestada.
-- **Soloist descargado de la página oficial:** https://developer.spotify.com/documentation/soloist. Spyral no lo incluye y no se puede repartir.
+- **Soloist, de la página oficial:** https://developer.spotify.com/documentation/soloist. El asistente de Spyral te lleva ahí. Spyral no lo incluye y no se puede repartir.
 - **Tu propia app en el panel de Spotify**, solo si quieres guardar canciones en Me gusta con la tecla Q. Cada app acepta como máximo a su dueño y a 5 personas más, por eso es mejor que cada uno tenga la suya.
 
 ## Instalación
 
-### 1. Soloist
-
-1. Descarga Soloist para Windows desde la página oficial (enlace de arriba).
-2. Crea una carpeta llamada `Soloist` dentro de tu carpeta de usuario, por ejemplo `C:\Users\TuNombre\Soloist`.
-3. Descomprime ahí lo que descargaste, de modo que quede `C:\Users\TuNombre\Soloist\soloist.exe`.
-
-Cada versión de Soloist caduca. Cuando Spyral diga "Esta versión de Soloist caducó", descarga la nueva y reemplaza `soloist.exe`.
-
-### 2. Guardar tu clave de Soloist de forma segura
-
-La clave se guarda en el **Administrador de credenciales de Windows**, nunca en un archivo:
-
-1. Abre el menú Inicio y busca **Administrador de credenciales**.
-2. Entra en **Credenciales de Windows** y pulsa **Agregar una credencial genérica**.
-3. Llena:
-   - **Dirección de red:** `radio-escritorio/soloist`
-   - **Nombre de usuario:** `soloist`
-   - **Contraseña:** tu clave de Soloist
-4. Pulsa **Aceptar**.
-5. Si copiaste la clave y usas el historial del portapapeles (Win+V), bórrala de ahí.
-
-### 3. Spyral
+### 1. Spyral
 
 1. Descarga `Spyral_0.1.0-beta_x64-setup.exe` de la sección **Releases** de este repositorio.
 2. Ábrelo. Windows puede mostrar "Windows protegió tu PC" porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
@@ -47,7 +26,28 @@ La clave se guarda en el **Administrador de credenciales de Windows**, nunca en 
 
 Para **actualizar**, instala la versión nueva encima: tus ajustes, estaciones y permisos se conservan. Para **desinstalar**, ve a *Configuración de Windows → Aplicaciones* y busca Spyral.
 
-### 4. Conectar tu cuenta de Spotify
+### 2. Soloist y tu clave (el asistente te guía)
+
+Spyral vive en el ícono junto al reloj. La primera vez avisará arriba "Falta Soloist": abre Spyral desde ese ícono y verás el asistente con tres pasos:
+
+1. **Abrir la descarga:** abre la página oficial de Soloist. En «Download archives» descarga el archivo de Windows (x86_64).
+2. **Abrir la carpeta:** crea la carpeta `Soloist` en tu carpeta de usuario y la abre. Descomprime ahí todo lo que trae el ZIP.
+3. **Abrir mi panel:** abre tu panel de Spotify para desarrolladores, en «Spotify Soloist API Key». Acepta los términos si los pide, genera la clave, pégala en el asistente y pulsa **Guardar**. La clave va directo al **Administrador de credenciales de Windows**: no se guarda en ningún archivo ni se vuelve a mostrar.
+
+Al final pulsa **Comprobar**. Si copiaste la clave y usas el historial del portapapeles (Win+V), bórrala de ahí.
+
+Cada versión de Soloist caduca. Cuando caduque, el asistente vuelve a aparecer: descarga la nueva y reemplaza los archivos de la carpeta `Soloist`.
+
+<details>
+<summary>Hacerlo a mano, sin el asistente</summary>
+
+1. Descomprime Soloist de modo que quede `C:\Users\TuNombre\Soloist\soloist.exe`.
+2. Abre el menú Inicio, busca **Administrador de credenciales** y entra en **Credenciales de Windows → Agregar una credencial genérica**.
+3. Llena **Dirección de red:** `radio-escritorio/soloist`, **Nombre de usuario:** `soloist` y **Contraseña:** tu clave de Soloist. Pulsa **Aceptar**.
+
+</details>
+
+### 3. Conectar tu cuenta de Spotify
 
 La primera vez Spyral dirá "Falta conectar tu cuenta":
 

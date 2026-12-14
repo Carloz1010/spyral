@@ -86,10 +86,16 @@ fn wait_answer(listener: &TcpListener) -> Result<String, String> {
     Err("timeout".into())
 }
 
-/// Opens Spotify's own page in the browser: the authorization or the developer dashboard.
+/// Opens Spotify's own page in the browser: the authorization, the developer dashboard or
+/// Soloist's download and key pages.
 #[tauri::command]
 pub fn open_spotify_page(url: String) -> Result<(), String> {
-    if !url.starts_with(AUTHORIZE) && url != DASHBOARD {
+    let known = [
+        DASHBOARD,
+        crate::soloist::DOWNLOAD_PAGE,
+        crate::soloist::KEY_PAGE,
+    ];
+    if !url.starts_with(AUTHORIZE) && !known.contains(&url.as_str()) {
         return Err("not a Spotify page".into());
     }
     use std::os::windows::process::CommandExt;

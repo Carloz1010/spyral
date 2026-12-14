@@ -49,6 +49,23 @@ fn retry(radio: State<'_, Radio>) {
     radio.order(Order::Retry);
 }
 
+/// What is missing to start Soloist, for the setup assistant.
+#[tauri::command]
+fn soloist_setup() -> soloist::Setup {
+    soloist::setup()
+}
+
+/// The key goes straight to Windows Credential Manager. It is never written anywhere else.
+#[tauri::command]
+fn save_soloist_key(key: String) -> Result<(), String> {
+    soloist::save_key(&key)
+}
+
+#[tauri::command]
+fn open_soloist_folder() -> Result<(), String> {
+    soloist::open_folder()
+}
+
 /// Spotify's design rules ask for a link to the song in the Spotify app.
 #[tauri::command]
 fn open_in_spotify(radio: State<'_, Radio>) {
@@ -209,6 +226,9 @@ fn main() -> Result<(), tauri::Error> {
             pair_account,
             open_settings,
             set_client_id,
+            soloist_setup,
+            save_soloist_key,
+            open_soloist_folder,
             login::login_port,
             login::login_wait,
             login::open_spotify_page,

@@ -16,6 +16,10 @@ use tungstenite::{Message, WebSocket};
 use crate::clock::Track;
 
 const CREDENTIAL: &str = "radio-escritorio/soloist";
+/// Spotify's own pages: where Soloist is downloaded and where its key is generated.
+pub const DOWNLOAD_PAGE: &str =
+    "https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates";
+pub const KEY_PAGE: &str = "https://developer.spotify.com/dashboard/soloist";
 /// How Spyral appears in the list of devices of the Spotify app.
 pub const DEVICE_NAME: &str = "Spyral";
 const EXPIRED_EXIT_CODE: i32 = 10;
@@ -229,10 +233,7 @@ pub struct Soloist {
 /// writes it to ws.port; it only listens on 127.0.0.1.
 fn command() -> Result<(Command, PathBuf), Failure> {
     let home = home().ok_or(Failure::NotInstalled)?;
-    let exe = home.join("soloist.exe");
-    if !exe.is_file() {
-        return Err(Failure::NotInstalled);
-    }
+    let exe = exe().ok_or(Failure::NotInstalled)?;
     let key = read_key()?;
     let data = home.join("data");
     let mut command = Command::new(exe);
@@ -364,18 +365,96 @@ fn pid_file() -> Option<PathBuf> {
 }
 
 fn home() -> Option<PathBuf> {
+    // Test builds (never the installed app) can use another folder, like the credential below.
+    #[cfg(debug_assertions)]
+    if let Some(folder) = std::env::var_os("SPYRAL_TEST_SOLOIST_HOME") {
+        return Some(PathBuf::from(folder));
+    }
     std::env::var_os("USERPROFILE").map(|profile| Path::new(&profile).join("Soloist"))
 }
 
+/// soloist.exe in the Soloist folder, or in a folder inside it: unzipping with Windows
+/// usually adds one with the name of the ZIP.
+fn exe() -> Option<PathBuf> {
+    let home = home()?;
+    let direct = home.join("soloist.exe");
+    if direct.is_file() {
+        return Some(direct);
+    }
+    std::fs::read_dir(&home)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path().join("soloist.exe"))
+        .find(|exe| exe.is_file())
+}
+
+fn key_entry() -> Option<keyring::Entry> {
+    keyring::Entry::new_with_target(&credential(), "soloist", "soloist").ok()
+}
+
+/// Test builds (never the installed app) can use another credential, so trying the setup
+/// assistant never touches the real key.
+fn credential() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(target) = std::env::var("SPYRAL_TEST_CREDENTIAL") {
+        if target.starts_with("spyral-test/") {
+            return target;
+        }
+    }
+    CREDENTIAL.to_owned()
+}
+
 fn read_key() -> Result<String, Failure> {
-    let entry = keyring::Entry::new_with_target(CREDENTIAL, "soloist", "soloist")
-        .map_err(|_| Failure::NoKey)?;
+    let entry = key_entry().ok_or(Failure::NoKey)?;
     let key = entry.get_password().map_err(|_| Failure::NoKey)?;
     let key = key.trim();
     if key.is_empty() {
         return Err(Failure::NoKey);
     }
     Ok(key.to_owned())
+}
+
+/// What the setup assistant marks as done. It never says anything about the key itself.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Setup {
+    installed: bool,
+    has_key: bool,
+}
+
+pub fn setup() -> Setup {
+    Setup {
+        installed: exe().is_some(),
+        has_key: read_key().is_ok(),
+    }
+}
+
+/// A pasted key, without the spaces around it. Spaces or line breaks inside mean something
+/// else was copied with it.
+fn clean_key(key: &str) -> Option<&str> {
+    let key = key.trim();
+    let fits = !key.is_empty() && key.len() <= 1024;
+    (fits && !key.chars().any(|c| c.is_whitespace() || c.is_control())).then_some(key)
+}
+
+/// Saves the key in Windows Credential Manager. The errors never contain the key.
+pub fn save_key(key: &str) -> Result<(), String> {
+    let key = clean_key(key).ok_or("invalid")?;
+    let entry = key_entry().ok_or("unavailable")?;
+    entry
+        .set_password(key)
+        .map_err(|_| "unavailable".to_owned())
+}
+
+/// Creates the Soloist folder if it is missing and shows it in File Explorer.
+pub fn open_folder() -> Result<(), String> {
+    let home = home().ok_or("no profile")?;
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    Command::new("explorer.exe")
+        .arg(&home)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// Only one Soloist can use the data folder. If the app was closed abruptly, the old one is still open.
@@ -429,6 +508,16 @@ fn parse_log(line: &str) -> Option<LogNote> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cleans_a_pasted_key() {
+        assert_eq!(clean_key("  abc123\r\n"), Some("abc123"));
+        assert_eq!(clean_key(""), None);
+        assert_eq!(clean_key("   "), None);
+        assert_eq!(clean_key("abc 123"), None);
+        assert_eq!(clean_key("abc\n123"), None);
+        assert_eq!(clean_key(&"a".repeat(2000)), None);
+    }
+
     use super::*;
 
     #[test]

@@ -16,6 +16,7 @@ import {
   watchRadio,
 } from "./radio";
 import appLogo from "./assets/spyral-logo.svg";
+import { needsSetup, SoloistSetup } from "./SoloistSetup";
 import { SpotifyImage } from "./SpotifyImage";
 import { SpotifyLogo } from "./SpotifyLogo";
 import { StationIcon } from "./StationIcon";
@@ -114,6 +115,7 @@ export function App() {
   }, [isRefreshing]);
 
   if (!radio) return null;
+  if (needsSetup(radio.failure)) return <SoloistSetup failure={radio.failure} />;
 
   const busy = !["off", "tuning", "on"].includes(radio.status);
   const isOn = radio.status === "on" || radio.status === "tuning";
