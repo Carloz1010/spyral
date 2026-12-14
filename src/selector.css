@@ -303,7 +303,22 @@ img.tile {
   flex: none;
   width: 30px;
   height: 30px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 160ms ease, stroke 160ms ease;
+}
+
+.now-heart.liked {
   fill: #ff3b5c;
+  stroke: #ff3b5c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now-heart {
+    transition: none;
+  }
 }
 
 /* The notice at start-up: a small pill at the top that fades in and out by itself. */

@@ -68,7 +68,7 @@ Spyral vive en el ícono junto al reloj. Cerrar la ventana solo la esconde; para
   - **↑ ↓** suben y bajan el volumen.
   - **A** apaga la radio.
   - **R** actualiza las playlists.
-  - **Q** guarda en Me gusta la canción que suena.
+  - **Q** guarda en Me gusta la canción que suena. El corazón junto a la canción se rellena cuando ya está en tus Me gusta.
 - Un toque corto de Tab sigue funcionando normal, igual que Alt+Tab.
 
 No hay pausa ni saltar canción: como en la radio, solo cambias de estación o la apagas.

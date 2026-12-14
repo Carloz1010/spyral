@@ -133,12 +133,15 @@ export function Selector() {
             <p>{view.track.artist}</p>
           </div>
         )}
-        {view.track && likedSongs[view.track.uri] && (
+        {/* Like the main window: empty, or filled once the song is in Liked Songs. */}
+        {view.track && (
           <svg
-            className="now-heart"
+            className={likedSongs[view.track.uri] ? "now-heart liked" : "now-heart"}
             viewBox="0 0 24 24"
             role="img"
-            aria-label="En tus Me gusta"
+            aria-label={
+              likedSongs[view.track.uri] ? "En tus Me gusta" : "No está en tus Me gusta"
+            }
           >
             <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" />
           </svg>
