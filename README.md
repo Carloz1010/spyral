@@ -21,7 +21,11 @@ La idea es descubrir canciones por casualidad dejando sonar una estación, fuera
 ### 1. Spyral
 
 1. Descarga `Spyral_0.1.0-beta_x64-setup.exe` de la sección **Releases** de este repositorio.
-2. Ábrelo. Windows puede mostrar "Windows protegió tu PC" porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
+2. Ábrelo. Lo más probable es que Windows muestre un aviso azul o rojo, **"Windows protegió tu PC"** (en inglés, *"Windows protected your PC"*). Es normal: sale con casi cualquier programa nuevo que no tiene firma digital (un certificado de pago) y que todavía pocas personas han descargado. Para seguir:
+   1. Pulsa **Más información** (*More info*).
+   2. Aparece "Editor: Editor desconocido" (*Unknown publisher*) y un botón nuevo: pulsa **Ejecutar de todas formas** (*Run anyway*).
+
+   Hazlo solo con el instalador descargado de las Releases de este repositorio.
 3. Sigue el instalador. No pide permisos de administrador: se instala solo para tu usuario en `%LOCALAPPDATA%\Spyral` y crea accesos directos en el escritorio y en el menú Inicio.
 
 Para **actualizar**, instala la versión nueva encima: tus ajustes, estaciones y permisos se conservan. Para **desinstalar**, ve a *Configuración de Windows → Aplicaciones* y busca Spyral.
