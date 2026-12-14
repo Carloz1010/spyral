@@ -61,7 +61,6 @@ export const turnOff = () => invoke<void>("turn_off");
 export const refresh = () => invoke<void>("refresh");
 export const retry = () => invoke<void>("retry");
 export const openInSpotify = () => invoke<void>("open_in_spotify");
-export const openSettings = () => invoke<void>("open_settings");
 
 /** Calls `onChange` now and every time the radio changes. Returns how to stop listening. */
 export function watchRadio(onChange: (snapshot: Snapshot) => void): () => void {

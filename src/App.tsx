@@ -5,7 +5,6 @@ import { failureMessages, refreshMessages } from "./messages";
 import { refreshCovers, usePlaylistCover } from "./playlistCover";
 import {
   openInSpotify,
-  openSettings,
   refresh,
   retry,
   type Snapshot,
@@ -16,7 +15,11 @@ import {
   watchRadio,
 } from "./radio";
 import appLogo from "./assets/spyral-logo.svg";
+import { Settings } from "./Settings";
 import { needsSetup, SoloistSetup } from "./SoloistSetup";
+import { StationEditor } from "./StationEditor";
+import { OnAir, Swirl } from "./Swirl";
+import { TitleBar } from "./TitleBar";
 import { SpotifyImage } from "./SpotifyImage";
 import { SpotifyLogo } from "./SpotifyLogo";
 import { StationIcon } from "./StationIcon";
@@ -33,9 +36,23 @@ interface Heart {
   message: string | null;
 }
 
+/** What the main window shows: the radio, the settings or the station editor. */
+type View = "radio" | "settings" | "stations";
+
 export function App() {
   const [radio, setRadio] = useState<Snapshot | null>(null);
   useEffect(() => watchRadio(setRadio), []);
+
+  // The tray menu says which view to open; the buttons switch inside the window.
+  const [view, setView] = useState<View>("radio");
+  useEffect(() => {
+    const unlisten = listen<View>("main-view", (event) => setView(event.payload));
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, []);
+  const openSettings = useCallback(() => setView("settings"), []);
+  const backToRadio = useCallback(() => setView("radio"), []);
 
   const [heart, setHeart] = useState<Heart>({
     uri: null,
@@ -114,111 +131,119 @@ export function App() {
     if (isRefreshing) refreshCovers();
   }, [isRefreshing]);
 
-  if (!radio) return null;
-  if (needsSetup(radio.failure)) return <SoloistSetup failure={radio.failure} />;
+  let content = null;
+  if (view === "settings") {
+    content = <Settings onBack={backToRadio} />;
+  } else if (view === "stations" && radio) {
+    content = <StationEditor radio={radio} onBack={backToRadio} />;
+  } else if (radio && needsSetup(radio.failure)) {
+    content = <SoloistSetup failure={radio.failure} onSettings={openSettings} />;
+  } else if (radio) {
+    const busy = !["off", "tuning", "on"].includes(radio.status);
+    const isOn = radio.status === "on" || radio.status === "tuning";
+    const expiresSoon =
+      radio.daysLeft !== null && radio.daysLeft <= EXPIRY_WARNING_DAYS;
+    content = (
+      <main className="stage">
+        <Swirl />
+        <section className="hero" aria-live="polite">
+          <HeroPicture radio={radio} />
+          <div className="hero-info">
+            <Display radio={radio} />
+            {radio.track && (
+              <p className="attribution">
+                <SpotifyLogo />
+                <HeartButton
+                  liked={heart.uri === radio.track.uri && heart.liked}
+                  onClick={() => {
+                    if (radio.track) void likeSong(radio.track.uri);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() => void openInSpotify()}
+                >
+                  Abrir Spotify
+                </button>
+              </p>
+            )}
+            {heart.message && (
+              <p className="like-message" role="status">
+                {heart.message}
+              </p>
+            )}
+            <p className="actions">
+              <button
+                type="button"
+                className="pill"
+                disabled={!isOn}
+                onClick={() => void turnOff()}
+              >
+                Apagar
+              </button>
+              <button
+                type="button"
+                className="pill"
+                title="Lee de nuevo tus playlists de Spotify"
+                disabled={busy || isRefreshing}
+                onClick={() => void refresh()}
+              >
+                {refreshMessages[radio.refresh]}
+              </button>
+            </p>
+          </div>
+        </section>
 
-  const busy = !["off", "tuning", "on"].includes(radio.status);
-  const isOn = radio.status === "on" || radio.status === "tuning";
-  const expiresSoon =
-    radio.daysLeft !== null && radio.daysLeft <= EXPIRY_WARNING_DAYS;
+        <div className="stations-title">
+          <h2>Estaciones</h2>
+          <button
+            type="button"
+            className="edit-stations"
+            disabled={busy}
+            onClick={() => setView("stations")}
+          >
+            Editar
+          </button>
+        </div>
+        <nav className="stations" aria-label="Estaciones">
+          {radio.stations.map((station, index) => (
+            <button
+              key={index}
+              type="button"
+              className="station"
+              title={station.name}
+              aria-pressed={isOn && radio.current === index}
+              disabled={busy || !station.available}
+              onClick={() => void tune(index)}
+            >
+              <StationPicture station={station} index={index} />
+              <span className="station-name">
+                {station.name}
+                {!busy && !station.available && <small>No disponible</small>}
+              </span>
+            </button>
+          ))}
+        </nav>
 
-  return (
-    <main>
-      <section className="display" aria-live="polite">
-        <p className="brand">
-          <img src={appLogo} alt="" />
-          Spyral <span className="beta">Beta</span>
-        </p>
-        <div className="display-body">
-        <Display radio={radio} />
-        {heart.message && (
-          <p className="like-message" role="status">
-            {heart.message}
+        {expiresSoon && (
+          <p className="notice">
+            Soloist caduca en {radio.daysLeft} días. Descarga pronto la versión
+            nueva.
           </p>
         )}
-        <p className="attribution">
-          <SpotifyLogo />
-          {radio.track && (
-            <HeartButton
-              liked={heart.uri === radio.track.uri && heart.liked}
-              onClick={() => {
-                if (radio.track) void likeSong(radio.track.uri);
-              }}
-            />
-          )}
-          {radio.track && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => void openInSpotify()}
-            >
-              Abrir Spotify
-            </button>
-          )}
-        </p>
-        </div>
-      </section>
+      </main>
+    );
+  }
 
-      <div className="actions">
-        <button
-          type="button"
-          className="power"
-          disabled={!isOn}
-          onClick={() => void turnOff()}
-        >
-          Apagar radio
-        </button>
-        <button
-          type="button"
-          className="power"
-          title="Lee de nuevo tus playlists de Spotify"
-          disabled={busy || isRefreshing}
-          onClick={() => void refresh()}
-        >
-          {refreshMessages[radio.refresh]}
-        </button>
-        <button
-          type="button"
-          className="power settings-button"
-          title="Configuración"
-          aria-label="Configuración"
-          onClick={() => void openSettings()}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
-            <circle cx="16" cy="7" r="2" />
-            <circle cx="10" cy="17" r="2" />
-          </svg>
-        </button>
+  return (
+    <div className="window">
+      <TitleBar onSettings={view === "radio" ? openSettings : undefined} />
+      {/* A new view starts at the top. */}
+      <div className="window-body" key={view}>
+        {content}
       </div>
-
-      <nav className="stations" aria-label="Estaciones">
-        {radio.stations.map((station, index) => (
-          <button
-            key={index}
-            type="button"
-            className="station"
-            title={station.name}
-            aria-pressed={isOn && radio.current === index}
-            disabled={busy || !station.available}
-            onClick={() => void tune(index)}
-          >
-            <StationPicture station={station} index={index} />
-            <span>
-              {station.name}
-              {!busy && !station.available && <small>No disponible</small>}
-            </span>
-          </button>
-        ))}
-      </nav>
-
-      {expiresSoon && (
-        <p className="notice">
-          Soloist caduca en {radio.daysLeft} días. Descarga pronto la versión
-          nueva.
-        </p>
-      )}
-    </main>
+    </div>
   );
 }
 
@@ -266,22 +291,68 @@ function StationPicture({ station, index }: { station: Station; index: number })
   );
 }
 
+/** The cover of the song, or Spyral's logo while nothing plays. */
+function HeroPicture({ radio }: { radio: Snapshot }) {
+  if (!radio.track) {
+    return (
+      <div className="cover no-picture">
+        <img className="app-logo" src={appLogo} alt="" />
+      </div>
+    );
+  }
+  return (
+    <SpotifyImage
+      className="cover"
+      src={radio.track.cover}
+      alt={`Portada de ${radio.track.name}`}
+    >
+      <div className="cover no-picture">Portada no disponible</div>
+    </SpotifyImage>
+  );
+}
+
+/** What the radio is doing, next to the picture. */
 function Display({ radio }: { radio: Snapshot }) {
   if (radio.failure) {
     const message = failureMessages[radio.failure];
     return (
-      <div className="message" role="alert">
+      <div className="hero-text" role="alert">
+        <p className="on-air-label">Spyral</p>
         <h1>{message.title}</h1>
-        <p>{message.help}</p>
+        <p className="hero-sub">{message.help}</p>
         {message.canRetry && (
-          <button type="button" className="link" onClick={() => void retry()}>
+          <button type="button" className="pill retry" onClick={() => void retry()}>
             Reintentar
           </button>
         )}
       </div>
     );
   }
-  if (radio.track) return <NowPlaying track={radio.track} />;
+
+  const station =
+    radio.current === null ? null : (radio.stations[radio.current] ?? null);
+  if (radio.track) {
+    const label =
+      radio.status === "tuning"
+        ? radio.refresh === "running"
+          ? "Actualizando playlists…"
+          : "Sintonizando…"
+        : `Sonando${station ? ` · ${station.name}` : ""}`;
+    return (
+      <div className="hero-text">
+        <p className="on-air-label">
+          <OnAir playing={radio.status === "on"} />
+          {label}
+        </p>
+        <h1 className="song-title" title={radio.track.name}>
+          {radio.track.name}
+        </h1>
+        <p className="hero-sub" title={radio.track.artist}>
+          {radio.track.artist}
+        </p>
+      </div>
+    );
+  }
 
   const texts = {
     preparing: "Preparando la radio…",
@@ -298,39 +369,23 @@ function Display({ radio }: { radio: Snapshot }) {
   const count = radio.stations.length;
   const ready = radio.stations.filter((station) => station.available).length;
   return (
-    <div className="message">
-      <img className="app-logo" src={appLogo} alt="Spyral" />
-      <span className="beta">Beta</span>
-      <h1>{texts[radio.status]}</h1>
+    <div className="hero-text">
+      <p className="on-air-label">
+        <OnAir playing={false} />
+        Spyral
+      </p>
+      <h1 className="song-title">{texts[radio.status]}</h1>
       {radio.status === "preparing" && ready < count && (
-        <p>
+        <p className="hero-sub">
           Leyendo tus playlists: {ready} de {count}. Solo tarda la primera vez.
         </p>
       )}
-      {radio.status === "off" && <p>Elige una estación.</p>}
+      {radio.status === "off" && <p className="hero-sub">Elige una estación.</p>}
       {radio.status === "pairing" && (
-        <p>Elige «Spyral» en la app de Spotify de la otra cuenta.</p>
+        <p className="hero-sub">
+          Elige «Spyral» en la app de Spotify de la otra cuenta.
+        </p>
       )}
     </div>
-  );
-}
-
-function NowPlaying({ track }: { track: Track }) {
-  return (
-    <>
-      <SpotifyImage
-        className="cover"
-        src={track.cover}
-        alt={`Portada de ${track.name}`}
-      >
-        <div className="cover no-picture">Portada no disponible</div>
-      </SpotifyImage>
-      <h1 className="song" title={track.name}>
-        {track.name}
-      </h1>
-      <p className="artist" title={track.artist}>
-        {track.artist}
-      </p>
-    </>
   );
 }

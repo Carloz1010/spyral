@@ -1,11 +1,16 @@
-//! Reads `stations.json`.
+//! Reads `stations.json`, and the person's own list of stations when they changed it.
 
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_F1, VK_TAB};
 
-#[derive(Clone, Debug, Deserialize)]
+/// The person's own stations, in the data folder: updates never touch it.
+const OWN_FILE: &str = "stations.json";
+const MAX_STATIONS: usize = 40;
+const MAX_NAME: usize = 200;
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StationConfig {
     pub name: String,
     pub uri: String,
@@ -53,17 +58,66 @@ fn parse(text: &str) -> Result<Config, String> {
     if config.volume > 100 {
         return Err("volume must be between 0 and 100".into());
     }
-    if let Some(bad) = config
-        .stations
-        .iter()
-        .find(|s| !s.uri.starts_with("spotify:playlist:"))
-    {
-        return Err(format!(
-            "station '{}' needs a spotify:playlist: uri",
-            bad.name
-        ));
-    }
+    check_stations(&config.stations)?;
     Ok(config)
+}
+
+/// A playlist of Spotify, written as Soloist wants it: `spotify:playlist:` and its 22 letters.
+fn is_playlist(uri: &str) -> bool {
+    uri.strip_prefix("spotify:playlist:")
+        .is_some_and(|id| id.len() == 22 && id.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+/// At least one station, each a different playlist with a name.
+pub fn check_stations(stations: &[StationConfig]) -> Result<(), String> {
+    if stations.is_empty() {
+        return Err("there are no stations".into());
+    }
+    if stations.len() > MAX_STATIONS {
+        return Err(format!("more than {MAX_STATIONS} stations"));
+    }
+    for (index, station) in stations.iter().enumerate() {
+        if !is_playlist(&station.uri) {
+            return Err(format!(
+                "station '{}' needs a spotify:playlist: uri",
+                station.name
+            ));
+        }
+        let name = station.name.trim();
+        if name.is_empty() || name.chars().count() > MAX_NAME {
+            return Err(format!("station {} needs a name", index + 1));
+        }
+        if stations[..index].iter().any(|s| s.uri == station.uri) {
+            return Err(format!("station '{}' is repeated", station.name));
+        }
+    }
+    Ok(())
+}
+
+/// The person's own list, or `None` to use the one of `stations.json`.
+pub fn load_own(folder: Option<&Path>) -> Option<Vec<StationConfig>> {
+    let text = std::fs::read_to_string(folder?.join(OWN_FILE)).ok()?;
+    let stations: Vec<StationConfig> = serde_json::from_str(&text).ok()?;
+    check_stations(&stations).ok()?;
+    Some(stations)
+}
+
+pub fn save_own(folder: Option<&Path>, stations: &[StationConfig]) -> Result<(), String> {
+    check_stations(stations)?;
+    let folder = folder.ok_or("no data folder")?;
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(stations).map_err(|e| e.to_string())?;
+    std::fs::write(folder.join(OWN_FILE), text).map_err(|e| e.to_string())
+}
+
+/// Back to the stations of `stations.json`.
+pub fn forget_own(folder: Option<&Path>) -> Result<(), String> {
+    let folder = folder.ok_or("no data folder")?;
+    match std::fs::remove_file(folder.join(OWN_FILE)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[cfg(test)]
@@ -86,11 +140,47 @@ mod tests {
                 r#"{{"key":"{key}","volume":{volume},"stations":[{{"name":"A","uri":"{uri}"}}]}}"#
             ))
         };
-        let playlist = "spotify:playlist:x";
+        let playlist = "spotify:playlist:37i9dQZF1DX10zKzsJ2jva";
         assert!(file("F12", 50, playlist).is_ok());
         assert!(file("F13", 50, playlist).is_err());
         assert!(file("A", 50, playlist).is_err());
         assert!(file("Tab", 101, playlist).is_err());
         assert!(file("Tab", 50, "https://x").is_err());
+    }
+
+    fn station(name: &str, id: &str) -> StationConfig {
+        StationConfig {
+            name: name.into(),
+            uri: format!("spotify:playlist:{id}"),
+        }
+    }
+
+    #[test]
+    fn own_stations_are_checked() {
+        let good = "37i9dQZF1DX10zKzsJ2jva";
+        let other = "37i9dQZF1DXcBWIGoYBM5M";
+        assert!(check_stations(&[station("A", good), station("B", other)]).is_ok());
+        assert!(check_stations(&[]).is_err());
+        assert!(check_stations(&[station("A", "short")]).is_err());
+        assert!(check_stations(&[station("A", "37i9dQZF1DX10zKzsJ2j?a")]).is_err());
+        assert!(check_stations(&[station("  ", good)]).is_err());
+        assert!(check_stations(&[station("A", good), station("B", good)]).is_err());
+        let many: Vec<_> = (0..41).map(|i| station(&i.to_string(), good)).collect();
+        assert!(check_stations(&many).is_err());
+    }
+
+    #[test]
+    fn own_stations_are_saved_and_forgotten() {
+        let folder = std::env::temp_dir().join(format!("spyral-own-{}", std::process::id()));
+        let list = vec![station("A", "37i9dQZF1DX10zKzsJ2jva")];
+        assert_eq!(load_own(Some(&folder)), None);
+        save_own(Some(&folder), &list).expect("saved");
+        assert_eq!(load_own(Some(&folder)), Some(list));
+        std::fs::write(folder.join(OWN_FILE), "[]").expect("written");
+        assert_eq!(load_own(Some(&folder)), None);
+        forget_own(Some(&folder)).expect("forgotten");
+        forget_own(Some(&folder)).expect("nothing to forget");
+        assert_eq!(load_own(Some(&folder)), None);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

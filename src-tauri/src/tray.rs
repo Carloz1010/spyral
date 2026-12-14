@@ -5,7 +5,7 @@ use crate::radio::{Order, Radio, Snapshot, Status};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 const OPEN: &str = "open";
 const SETTINGS: &str = "settings";
@@ -119,7 +119,7 @@ fn on_menu(app: &AppHandle, event: &MenuEvent, autostart: &CheckMenuItem<Wry>) {
                 eprintln!("autostart: {reason}");
                 let _ = autostart.set_checked(autostart::is_on());
             }
-            // The settings window shows the same choice.
+            // The settings view shows the same choice.
             let _ = app.emit("settings-changed", ());
         }
         QUIT => {
@@ -131,43 +131,29 @@ fn on_menu(app: &AppHandle, event: &MenuEvent, autostart: &CheckMenuItem<Wry>) {
     }
 }
 
-/// Opens the main window in front, as the person asked for it.
+/// Opens the main window in front, as the person asked for it, showing the radio.
 pub fn show_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        // These only fail while the app is closing.
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    show_main(app, "radio");
 }
 
-/// Opens the settings window in front, creating it the first time. Closing it only hides it.
+/// Opens the main window in front, showing the settings.
 pub fn show_settings(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(SETTINGS) {
+    show_main(app, "settings");
+}
+
+/// The view changes before the window appears, so it never flashes the other one.
+fn show_main(app: &AppHandle, view: &str) {
+    if let Some(window) = app.get_webview_window("main") {
         // These only fail while the app is closing.
+        let _ = window.emit_to("main", "main-view", view);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
-        return;
     }
-    // On Windows, creating a window from the thread that runs the windows freezes the app, and
-    // both the menu and the buttons run there.
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let built = WebviewWindowBuilder::new(&app, SETTINGS, WebviewUrl::default())
-            .title("Configuración de Spyral")
-            .inner_size(460.0, 760.0)
-            .min_inner_size(400.0, 560.0)
-            .center()
-            .build();
-        if let Err(reason) = built {
-            eprintln!("settings window: {reason}");
-        }
-    });
 }
 
 impl Tray {
-    /// Shows a choice made in the settings window.
+    /// Shows a choice made in the settings view.
     pub fn set_autostart(&self, on: bool) {
         let _ = self.autostart.set_checked(on);
     }

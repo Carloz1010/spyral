@@ -15,6 +15,7 @@
         "title": "Spyral",
         "visible": false,
         "focus": false,
+        "decorations": false,
         "width": 780,
         "height": 620,
         "minWidth": 340,

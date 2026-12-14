@@ -4,7 +4,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 ## Marca
 - Nombre: **Spyral** (se pronuncia "spiral"). Idea: descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre recomienda el algoritmo.
 - Paleta "Pulso": rojo `#FF3B5C`, blanco `#FFFFFF`, grafito `#16161A`, gris `#3A3A44`.
-- Fuentes: Bahnschrift angosta (viene con Windows) para nombres de estaciones y canciones en la franja; Barlow (licencia OFL, archivos y licencia en `src/assets/fonts/`) para todo lo demás; las letras de las teclas dibujadas en la franja van en Segoe UI porque la Q de Barlow parece un 0. Atajos de la franja en una fila centrada al pie (volumen, A, R, Q separados por rayitas), en minúsculas normales, con teclas grises con relieve.
+- Fuentes: Bahnschrift angosta (viene con Windows) para nombres de estaciones y canciones, en la franja y en la ventana; Barlow (licencia OFL, archivos y licencia en `src/assets/fonts/`) para todo lo demás; las letras de las teclas dibujadas en la franja van en Segoe UI porque la Q de Barlow parece un 0. Atajos de la franja en una fila centrada al pie (volumen, A, R, Q separados por rayitas), en minúsculas normales, con teclas grises con relieve.
 - Logo: espiral doble blanca sobre círculo rojo, en `branding/` (el SVG y el programa que lo dibuja). Los íconos de `src-tauri/icons` se generan desde ese SVG con `npx tauri icon`.
 
 ## Stack (no cambiar ni añadir dependencias sin aprobación)
@@ -23,6 +23,8 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Los nombres y canciones se guardan en la PC para abrir rápido. Leer una playlist corta la música, así que una vez al día se comparan con Spotify en silencio, entre dos canciones (una por pausa) o con la radio apagada. La actualización manual (↑ o botón) sí corta la música unos segundos.
 - Soloist entrega máximo unas 80 canciones por playlist: las más largas traen una selección distinta en cada lectura (orden aleatorio activado).
 - Al abrir la app, cada estación arranca en una canción y un segundo aleatorios. Las siguientes suenan desde el inicio, en orden aleatorio, y la playlist se repite siempre.
+- Configuración es una vista dentro de la ventana principal (se vuelve con «← Volver» o Esc); no hay ventana aparte. "Configuración…" del menú del ícono abre la ventana en esa vista y "Abrir Spyral" en la radio.
+- Estaciones: «Editar» (junto a «Estaciones») abre una vista para agregar (pegando el enlace de una playlist), cambiar y quitar (siempre queda al menos una; máximo 40). «Guardar cambios» las guarda en `%APPDATA%\com.spyral.app\stations.json` y reinicia la radio unos segundos (la música baja antes); si ese archivo existe, reemplaza a las de `stations.json`. «Volver a las originales» lo borra.
 - La tecla del selector (Tab o F1–F12) y el paso del volumen se cambian en Configuración (menú del ícono o botón de la ventana) y se guardan en `settings.json`; `stations.json` solo da el valor inicial.
 - Mantener Tab más de 1 s abre el selector; flechas ← → recorren; soltar Tab sintoniza. Solo entonces carga la canción. Con el selector abierto, ↑ ↓ suben y bajan el volumen (el paso de Configuración) y lo muestran, A apaga la radio, R actualiza las playlists y Q guarda en Me gusta la canción que suena (si ya está, solo avisa; nunca la quita); cada toque cuenta una vez. (Se probó F8 y no gustó.)
 - Un toque corto de Tab debe seguir funcionando normal en Windows. Alt+Tab, Ctrl+Tab, Shift+Tab y Win+Tab no se tocan.
@@ -30,6 +32,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - La ventana nunca roba el foco a la app o juego activo. La ventana principal arranca oculta y sin foco (`"focus": false`); solo lo toma al abrirla a propósito.
 - Al abrir Spyral (también al iniciar Windows), cuando la radio queda lista aparece arriba un aviso de unos 3 s: «Spyral está lista · Mantén Tab para elegir estación», o el problema si hay uno. Usa la ventana de la franja, no roba el foco y cede si se pulsa la tecla del selector.
 - Si falta Soloist o su clave, caducó o Spotify rechazó la clave, la ventana principal muestra un asistente de 3 pasos: abrir la página oficial de descarga, crear y abrir `%USERPROFILE%\Soloist` (también vale soloist.exe en una subcarpeta, como deja "Extraer todo"), pegar la clave en un campo oculto que la guarda directo en el Administrador de credenciales, y «Comprobar».
+- Ventana principal con diseño «Estela» (elegido por el usuario): sin la barra de Windows (`decorations: false`), con barra propia (logo, Beta, Configuración, minimizar, cerrar = esconder); portada grande con la canción al lado, una espiral doble tenue de fondo (nunca encima de imágenes), una mini espiral que gira mientras suena y una cuadrícula de portadas de estaciones.
 - Animación pedida por el usuario: en la franja, al cambiar de estación las portadas se deslizan y la elegida crece (240 ms), y el nombre y la canción aparecen con un fundido. Al abrir la franja no hay deslizamiento. Respeta "reducir movimiento" de Windows.
 
 ## Reglas de Spotify (obligatorias)

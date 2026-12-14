@@ -254,12 +254,19 @@ impl Choice {
         if let Some(current) = snapshot.current {
             self.center = current;
         }
+        // The stations may have been changed since the strip was last open.
+        if self.center >= snapshot.stations.len() {
+            self.center = snapshot.last.unwrap_or(0);
+        }
     }
 
     fn step(&mut self, snapshot: &Snapshot, forward: bool) {
         let count = snapshot.stations.len();
         if !is_ready(snapshot) || count == 0 {
             return;
+        }
+        if self.center >= count {
+            self.center = 0;
         }
         let is_available = |index: usize| snapshot.stations[index].available;
         // With the radio off, the first arrow picks the station that is already in the center.

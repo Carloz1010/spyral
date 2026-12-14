@@ -83,11 +83,17 @@ En **Configuración** (menú del ícono o botón de la ventana) puedes cambiar l
 
 ## Cambiar las estaciones
 
-Las estaciones están en `stations.json`, en la carpeta donde se instaló Spyral (`%LOCALAPPDATA%\Spyral`). Si reinstalas o actualizas, vuelve a revisarlo, porque el instalador trae el suyo. Cada una tiene un nombre y el enlace de la playlist (`spotify:playlist:...`). Para conseguirlo, en Spotify pulsa **Compartir → Copiar enlace de la playlist** y copia el código que va después de `playlist/`. Después de cambiar el archivo, cierra y vuelve a abrir Spyral.
+Pulsa **Editar**, junto a «Estaciones» en la ventana de Spyral:
+
+- **Agregar:** en Spotify, en la playlist que quieras, pulsa **Compartir → Copiar enlace** y pégalo en «Agregar estación».
+- **Cambiar:** pega el enlace de otra playlist en lugar de una estación.
+- **Quitar:** siempre queda al menos una.
+
+Pulsa **Guardar cambios**: la radio se reinicia unos segundos y lee las playlists nuevas. El nombre y la portada son los de Spotify (solo las playlists públicas muestran su portada). Tu lista se guarda en `%APPDATA%\com.spyral.app\stations.json`, así que actualizar Spyral no la borra. **Volver a las originales** recupera las 11 estaciones de fábrica.
 
 ## Tus datos
 
-- Tu volumen, tu última estación y tus ajustes se guardan en `%APPDATA%\com.spyral.app`.
+- Tu volumen, tu última estación, tus estaciones y tus ajustes se guardan en `%APPDATA%\com.spyral.app`.
 - La clave de Soloist y el permiso de Me gusta están en el Administrador de credenciales de Windows.
 - Spyral solo recibe órdenes desde tu propia PC (127.0.0.1), y el detector de teclado solo reacciona a sus teclas; no guarda ni registra lo que escribes.
 

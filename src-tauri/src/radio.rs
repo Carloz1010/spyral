@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::clock::{Spot, Timeline, Track};
-use crate::config::Config;
+use crate::config::{Config, StationConfig};
 use crate::library::{Library, Playlist};
 use crate::soloist::{
     close_leftover, is_online, Event, Failure, LogNote, Pairing, Position, Soloist,
@@ -113,15 +113,23 @@ pub struct Snapshot {
 /// One clock per station, `None` when its playlist could not be read.
 type Timelines = Vec<Option<Timeline>>;
 
+/// Told about every change of the snapshot.
+type Notify = Arc<dyn Fn(&Snapshot) + Send + Sync>;
+
 /// Handle used by the interface. Orders go to the radio thread; the snapshot comes back.
 pub struct Radio {
-    orders: Sender<Order>,
+    orders: Mutex<Sender<Order>>,
     snapshot: Arc<Mutex<Snapshot>>,
     timelines: Arc<Mutex<Timelines>>,
-    quit: Arc<AtomicBool>,
+    /// Ends the current radio thread; each thread gets its own.
+    quit: Mutex<Arc<AtomicBool>>,
     /// The person asked to use another Spotify account; false again to cancel.
     pairing: Arc<AtomicBool>,
     thread: Mutex<Option<JoinHandle<()>>>,
+    folder: Option<PathBuf>,
+    notify: Notify,
+    /// What the radio runs with, so it can start again with other stations.
+    config: Mutex<Option<Config>>,
 }
 
 impl Radio {
@@ -132,9 +140,26 @@ impl Radio {
         config: Option<Config>,
         folder: Option<PathBuf>,
         play_last: bool,
-        notify: impl Fn(&Snapshot) + Send + 'static,
+        notify: impl Fn(&Snapshot) + Send + Sync + 'static,
     ) -> Self {
-        let file = |name: &str| folder.as_ref().map(|folder| folder.join(name));
+        let radio = Self {
+            orders: Mutex::new(mpsc::channel().0),
+            snapshot: Arc::new(Mutex::new(empty_snapshot())),
+            timelines: Arc::new(Mutex::new(Vec::new())),
+            quit: Mutex::new(Arc::new(AtomicBool::new(false))),
+            pairing: Arc::new(AtomicBool::new(false)),
+            thread: Mutex::new(None),
+            folder,
+            notify: Arc::new(notify),
+            config: Mutex::new(None),
+        };
+        radio.launch(config, play_last);
+        radio
+    }
+
+    /// Starts the radio thread, as when the app opens.
+    fn launch(&self, config: Option<Config>, play_last: bool) {
+        let file = |name: &str| self.folder.as_ref().map(|folder| folder.join(name));
         let library = Library::load(file("playlists.json"));
         let station_file = file("station.txt");
         let volume = Volume::load(config.as_ref().map_or(0, |c| c.volume), file("volume.txt"));
@@ -146,9 +171,7 @@ impl Radio {
         let last_station = stations
             .clone()
             .position(|station| last_heard.as_ref() == Some(&station.uri));
-        let snapshot = Arc::new(Mutex::new(Snapshot {
-            status: Status::Preparing,
-            failure: None,
+        *lock(&self.snapshot) = Snapshot {
             stations: stations
                 .map(|s| StationView {
                     name: match library.find(&s.uri) {
@@ -162,23 +185,22 @@ impl Radio {
             current: last_station.filter(|_| play_last),
             volume: volume.chosen(),
             last: last_station,
-            track: None,
-            refresh: Refresh::Idle,
-            days_left: None,
-        }));
+            ..empty_snapshot()
+        };
+        lock(&self.timelines).clear();
+        self.pairing.store(false, Ordering::Relaxed);
         let (orders, inbox) = mpsc::channel();
         let quit = Arc::new(AtomicBool::new(false));
-        let pairing = Arc::new(AtomicBool::new(false));
-        let timelines = Arc::new(Mutex::new(Vec::new()));
+        let notify = Arc::clone(&self.notify);
         let mut engine = Engine {
-            snapshot: Arc::clone(&snapshot),
-            notify: Box::new(notify),
+            snapshot: Arc::clone(&self.snapshot),
+            notify: Box::new(move |snapshot| notify(snapshot)),
             inbox,
             quit: Arc::clone(&quit),
-            pairing: Arc::clone(&pairing),
+            pairing: Arc::clone(&self.pairing),
             leaving_to_pair: false,
             resume_after_pairing: None,
-            timelines: Arc::clone(&timelines),
+            timelines: Arc::clone(&self.timelines),
             volume,
             library,
             station_file,
@@ -190,23 +212,34 @@ impl Radio {
             result_until: None,
             playing: None,
         };
+        *lock(&self.config) = config.clone();
         let thread = std::thread::spawn(move || match config {
             Some(config) => engine.run(&config),
             None => engine.fail(Failure::BadStations),
         });
-        Self {
-            orders,
-            snapshot,
-            timelines,
-            quit,
-            pairing,
-            thread: Mutex::new(Some(thread)),
+        *lock(&self.orders) = orders;
+        *lock(&self.quit) = quit;
+        *lock(&self.thread) = Some(thread);
+    }
+
+    /// Starts again with other stations, like opening the app: if music was playing, the last
+    /// station plays again (when it is still in the list). The music fades out first.
+    pub fn restart(&self, stations: Vec<StationConfig>) {
+        let was_on = matches!(self.snapshot().status, Status::On | Status::Tuning);
+        if was_on {
+            self.order(Order::TurnOff);
+            std::thread::sleep(FADE_OUT + Duration::from_millis(300));
         }
+        let config = lock(&self.config)
+            .clone()
+            .map(|config| Config { stations, ..config });
+        self.close();
+        self.launch(config, was_on);
     }
 
     pub fn order(&self, order: Order) {
         // The thread only ends when the app closes, so a failed send can be ignored.
-        let _ = self.orders.send(order);
+        let _ = lock(&self.orders).send(order);
     }
 
     /// Starts or cancels the change of Spotify account.
@@ -228,7 +261,7 @@ impl Radio {
     /// Stops the thread, which closes Soloist. The wait has a limit because the thread may be
     /// stuck telling a closing window about a change.
     pub fn close(&self) {
-        self.quit.store(true, Ordering::Relaxed);
+        lock(&self.quit).store(true, Ordering::Relaxed);
         let Some(thread) = lock(&self.thread).take() else {
             return;
         };
@@ -239,6 +272,20 @@ impl Radio {
         if !thread.is_finished() {
             close_leftover();
         }
+    }
+}
+
+fn empty_snapshot() -> Snapshot {
+    Snapshot {
+        status: Status::Preparing,
+        failure: None,
+        stations: Vec::new(),
+        current: None,
+        volume: 0,
+        last: None,
+        track: None,
+        refresh: Refresh::Idle,
+        days_left: None,
     }
 }
 

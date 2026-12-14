@@ -71,6 +71,31 @@ function isCover(entry: unknown): entry is [string, string] {
   );
 }
 
+/**
+ * The name Spotify shows for a playlist, asked when the person pastes its link. Also keeps its
+ * picture. `null` without internet or when the playlist is private.
+ */
+export async function playlistName(uri: string): Promise<string | null> {
+  try {
+    const id = uri.split(":").at(-1) ?? "";
+    const page = `https://open.spotify.com/playlist/${id}`;
+    const response = await fetch(SERVICE + encodeURIComponent(page));
+    if (!response.ok) return null;
+    const data: unknown = await response.json();
+    if (typeof data !== "object" || data === null) return null;
+    if ("thumbnail_url" in data && typeof data.thumbnail_url === "string") {
+      covers.set(uri, data.thumbnail_url);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...covers]));
+      window.dispatchEvent(new Event(CHANGED));
+    }
+    return "title" in data && typeof data.title === "string" && data.title.trim()
+      ? data.title.trim()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function preloadCovers(uris: string[]): void {
   for (const uri of uris) {
     const cover = covers.get(uri);

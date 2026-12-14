@@ -80,7 +80,7 @@ fn open_in_spotify(radio: State<'_, Radio>) {
     }
 }
 
-/// Everything the settings window shows.
+/// Everything the settings view shows.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SettingsView {
@@ -148,9 +148,37 @@ fn set_autostart(on: bool, tray: State<'_, Arc<tray::Tray>>) -> Result<(), Strin
     result
 }
 
+/// The stations of `stations.json`, to go back to them.
+struct OriginalStations(Vec<config::StationConfig>);
+
+/// Whether the person changed the stations.
 #[tauri::command]
-fn open_settings(app: tauri::AppHandle) {
-    tray::show_settings(&app);
+fn stations_are_own(saved: State<'_, Saved>) -> bool {
+    config::load_own(saved.folder.as_deref()).is_some()
+}
+
+/// Saves the person's stations and starts the radio again with them. Async, so the window
+/// does not freeze while the radio closes Soloist.
+#[tauri::command]
+async fn save_stations(
+    stations: Vec<config::StationConfig>,
+    saved: State<'_, Saved>,
+    radio: State<'_, Radio>,
+) -> Result<(), String> {
+    config::save_own(saved.folder.as_deref(), &stations)?;
+    radio.restart(stations);
+    Ok(())
+}
+
+#[tauri::command]
+async fn reset_stations(
+    saved: State<'_, Saved>,
+    radio: State<'_, Radio>,
+    original: State<'_, OriginalStations>,
+) -> Result<(), String> {
+    config::forget_own(saved.folder.as_deref())?;
+    radio.restart(original.0.clone());
+    Ok(())
 }
 
 /// Starts (or cancels) using another Spotify account.
@@ -171,11 +199,17 @@ fn main() -> Result<(), tauri::Error> {
             let path = app
                 .path()
                 .resolve("stations.json", BaseDirectory::Resource)?;
-            let config = config::load(&path)
+            let mut config = config::load(&path)
                 .map_err(|reason| eprintln!("stations.json: {reason}"))
                 .ok();
             let handle = app.handle().clone();
             let folder = app.path().app_config_dir().ok();
+            let original = config.as_ref().map(|c| c.stations.clone());
+            app.manage(OriginalStations(original.unwrap_or_default()));
+            // The person's own stations, if they changed them.
+            if let (Some(config), Some(own)) = (&mut config, config::load_own(folder.as_deref())) {
+                config.stations = own;
+            }
             let settings = Settings::load(
                 folder.as_deref(),
                 config.as_ref().map_or("Tab", |c| c.key.as_str()),
@@ -224,11 +258,13 @@ fn main() -> Result<(), tauri::Error> {
             set_volume_step,
             set_autostart,
             pair_account,
-            open_settings,
             set_client_id,
             soloist_setup,
             save_soloist_key,
             open_soloist_folder,
+            stations_are_own,
+            save_stations,
+            reset_stations,
             login::login_port,
             login::login_wait,
             login::open_spotify_page,

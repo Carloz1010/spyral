@@ -20,14 +20,22 @@ import {
   setVolumeStep,
   watchSettings,
 } from "./settingsApi";
-import appLogo from "./assets/spyral-logo.svg";
 
-export function Settings() {
+/** The settings, shown inside the main window. "Volver" (or Esc) goes back to the radio. */
+export function Settings({ onBack }: { onBack: () => void }) {
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [radio, setRadio] = useState<Snapshot | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => watchSettings(setSettings), []);
   useEffect(() => watchRadio(setRadio), []);
+  useEffect(() => {
+    const back = (event: KeyboardEvent) => {
+      // While a new key is being picked, Esc only cancels that.
+      if (event.key === "Escape" && !event.defaultPrevented) onBack();
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [onBack]);
 
   if (!settings || !radio) return null;
 
@@ -42,9 +50,10 @@ export function Settings() {
   return (
     <main className="settings">
       <header>
-        <img src={appLogo} alt="" />
+        <button type="button" className="back" onClick={onBack}>
+          ← Volver
+        </button>
         <h1>Configuración</h1>
-        <span className="beta">Beta</span>
       </header>
 
       <section>

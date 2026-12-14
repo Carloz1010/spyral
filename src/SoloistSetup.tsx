@@ -6,8 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import appLogo from "./assets/spyral-logo.svg";
-import { type Failure, openSettings, retry } from "./radio";
+import { type Failure, retry } from "./radio";
 
 /** Mirrors `Setup` in src-tauri/src/soloist.rs. */
 interface Setup {
@@ -45,7 +44,13 @@ const intros: Partial<Record<Failure, { title: string; help: string }>> = {
 const openPage = (url: string) => invoke<void>("open_spotify_page", { url });
 
 /** Guides the person through getting Soloist and its key, without a terminal. */
-export function SoloistSetup({ failure }: { failure: Failure }) {
+export function SoloistSetup({
+  failure,
+  onSettings,
+}: {
+  failure: Failure;
+  onSettings: () => void;
+}) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [key, setKey] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -109,7 +114,6 @@ export function SoloistSetup({ failure }: { failure: Failure }) {
   return (
     <main className="setup">
       <header>
-        <img src={appLogo} alt="" />
         <div>
           <h1>{intro.title}</h1>
           <p>{intro.help}</p>
@@ -201,7 +205,7 @@ export function SoloistSetup({ failure }: { failure: Failure }) {
         <button
           type="button"
           className="setup-link"
-          onClick={() => void openSettings()}
+          onClick={onSettings}
         >
           Configuración
         </button>

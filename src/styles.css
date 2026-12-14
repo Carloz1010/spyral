@@ -16,102 +16,204 @@
   margin: 0;
 }
 
-/* The song on the left and the stations on the right; one below the other if it is narrow. */
-main {
-  display: grid;
-  grid-template-columns: minmax(300px, 5fr) 6fr;
-  grid-template-rows: 1fr auto auto;
-  gap: 16px;
-  height: 100vh;
-  padding: 20px;
+/* The main window: Spyral's own title bar on top and the view below, which scrolls alone. */
+html,
+body {
+  overflow: hidden;
 }
 
-.stations {
-  grid-area: 1 / 2 / span 2;
-  grid-auto-rows: minmax(60px, 1fr);
-  overflow-y: auto;
-}
-
-.notice {
-  grid-column: 1 / -1;
-}
-
-@media (max-width: 660px) {
-  main {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-    height: auto;
-    min-height: 100vh;
-  }
-
-  .stations {
-    grid-area: auto;
-  }
-}
-
-.display {
-  flex: 1;
+.window {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  min-height: 380px;
-  padding: 20px;
-  border-radius: 12px;
-  background: var(--panel);
-  text-align: center;
+  height: 100vh;
 }
 
-.message {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
+.window-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: var(--surface) transparent;
+  scrollbar-width: thin;
 }
 
-/* The name of the app and the beta label at the top of the panel. */
-.brand {
+.titlebar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  align-self: flex-start;
+  height: 40px;
+  padding-left: 16px;
+  font-size: 0.9rem;
+  user-select: none;
+}
+
+/* Only the bar itself catches the mouse, so dragging works over its name too. */
+.titlebar > :not(button) {
+  pointer-events: none;
+}
+
+.titlebar img {
+  width: 18px;
+  height: 18px;
+}
+
+.titlebar-name {
   font-weight: 600;
 }
 
-.brand img {
-  width: 22px;
-  height: 22px;
+.titlebar-space {
+  flex: 1;
 }
 
-.display-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
+.titlebar button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.titlebar button:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.titlebar button.titlebar-close:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.titlebar svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
 /* Spyral is still a beta: shown next to its name. */
 .beta {
-  padding: 2px 8px;
+  padding: 1px 7px;
   border: 1px solid var(--accent);
   border-radius: 999px;
   color: var(--accent);
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/* The radio: the song as the star, a faint spiral behind it and the stations below. */
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 4px 22px 18px;
+  overflow: hidden;
+}
+
+.stage > :not(.swirl) {
+  position: relative;
+}
+
+.swirl {
+  position: absolute;
+  top: -130px;
+  right: -130px;
+  width: 470px;
+  height: 470px;
+  fill: none;
+  stroke: #24242b;
+  stroke-width: 5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.swirl .swirl-red {
+  stroke: #2e1a22;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.cover {
+  flex: none;
+  width: 176px;
+  height: 176px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: var(--panel);
+}
+
+.no-picture {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 .app-logo {
   width: 72px;
   height: 72px;
-  margin-bottom: 4px;
+  opacity: 0.9;
 }
 
-.message p,
-.artist {
-  color: var(--muted);
-  line-height: 1.45;
+.hero-info {
+  display: grid;
+  flex: 1;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.hero-text {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.on-air-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.on-air {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.on-air.playing {
+  animation: on-air 2.4s linear infinite;
+}
+
+@keyframes on-air {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 h1 {
@@ -119,31 +221,39 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.cover {
-  width: 230px;
-  height: 230px;
-  margin-bottom: 16px;
-  border-radius: 8px;
-  object-fit: contain;
-  background: var(--surface);
+/* Song and station names keep the narrow radio-sign letters, as in the strip. */
+.song-title,
+.station-name {
+  font-family: Bahnschrift, "Arial Narrow", system-ui, sans-serif;
+  font-stretch: 75%;
+  font-weight: 600;
 }
 
-.no-picture {
-  display: grid;
-  place-items: center;
+.song-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 2.4rem;
+  line-height: 1.05;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.hero-sub {
   color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.4;
 }
 
-.artist {
-  margin-top: 4px;
-}
-
-.attribution {
+.attribution,
+.actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  margin-top: 20px;
-  font-size: 0.85rem;
+  gap: 14px;
+}
+
+.actions {
+  gap: 8px;
 }
 
 .spotify-logo {
@@ -169,68 +279,16 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-.stations,
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.station,
-.power {
-  min-height: 60px;
-  padding: 8px;
-  background: var(--surface);
-  font-weight: 600;
-}
-
-.station {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  font-size: 0.9rem;
-  line-height: 1.2;
-}
-
-.station > span:last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.station > img,
-.own-picture {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 4px;
-}
-
-.station-icon {
-  width: 28px;
-  height: 28px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.station small {
-  display: block;
-  font-weight: 400;
-}
-
-.station[aria-pressed="true"] {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.power {
+.pill {
+  padding: 6px 16px;
   border-color: var(--surface);
+  border-radius: 999px;
   background: transparent;
+  font-size: 0.9rem;
+}
+
+.pill:hover:not(:disabled) {
+  border-color: var(--muted);
 }
 
 .link {
@@ -238,31 +296,6 @@ button:focus-visible {
   border-color: var(--muted);
   background: transparent;
   color: var(--text);
-}
-
-.notice {
-  color: var(--accent);
-  text-align: center;
-  font-size: 0.9rem;
-}
-
-.actions {
-  grid-template-columns: 1fr 1fr auto;
-}
-
-.settings-button {
-  display: grid;
-  place-items: center;
-  width: 60px;
-}
-
-.settings-button svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
 }
 
 .heart {
@@ -289,9 +322,133 @@ button:focus-visible {
 }
 
 .like-message {
-  margin-top: 12px;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.stations-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.stations-title h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.edit-stations {
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.edit-stations:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.stations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 12px;
+}
+
+.station {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.station > img,
+.own-picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  object-fit: contain;
+  transition: transform 160ms ease;
+}
+
+.station:hover:not(:disabled) > img,
+.station:hover:not(:disabled) > .own-picture {
+  transform: translateY(-3px);
+}
+
+.station[aria-pressed="true"] > img,
+.station[aria-pressed="true"] > .own-picture {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.station-name {
+  min-width: 0;
+  font-size: 0.95rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.station[aria-pressed="true"] .station-name {
+  color: var(--accent);
+}
+
+.station small {
+  display: block;
+  color: var(--muted);
+  font-family: Barlow, "Segoe UI", sans-serif;
+  font-stretch: normal;
+  font-weight: 400;
+}
+
+.station-icon {
+  width: 40%;
+  height: 40%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.notice {
+  margin-top: 16px;
+  color: var(--accent);
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .on-air.playing {
+    animation: none;
+  }
+
+  .station > img,
+  .own-picture {
+    transition: none;
+  }
+}
+
+/* Narrow window: the picture goes above the song. */
+@media (max-width: 560px) {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cover {
+    width: 160px;
+    height: 160px;
+  }
+
+  .song-title {
+    font-size: 2rem;
+  }
 }
 
 /* The Soloist setup assistant: it takes the whole window while Soloist cannot start. */
@@ -300,22 +457,14 @@ main.setup {
   flex-direction: column;
   gap: 12px;
   max-width: 660px;
-  height: auto;
-  min-height: 100vh;
   margin: 0 auto;
-  padding: 20px;
+  padding: 12px 20px 20px;
 }
 
 .setup header {
   display: flex;
   gap: 16px;
   align-items: flex-start;
-}
-
-.setup header img {
-  width: 40px;
-  height: 40px;
-  flex: none;
 }
 
 .setup header p,
@@ -454,4 +603,152 @@ main.setup {
 .setup button.setup-link:hover {
   background: none;
   color: var(--text);
+}
+
+/* The station editor, inside the main window. */
+main.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 12px 20px 20px;
+}
+
+.editor header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.editor header h1 {
+  font-size: 1.3rem;
+}
+
+.editor .back {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.editor .back:hover {
+  background: #4a4a56;
+}
+
+.editor-help {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.editor-help b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.editor-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.editor-thumb {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.editor-thumb > img,
+.editor-thumb .own-picture {
+  width: 44px;
+  height: 44px;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.editor-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: Bahnschrift, "Arial Narrow", system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-stretch: 75%;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-add {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.editor-add h2 {
+  font-size: 1rem;
+}
+
+.link-form {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.link-row {
+  display: flex;
+  gap: 8px;
+}
+
+.link-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--surface);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}
+
+.link-row input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.editor-problem {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.editor footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.editor-save {
+  padding: 10px 22px;
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.editor-save:hover:not(:disabled) {
+  background: #ff5773;
 }
