@@ -4,6 +4,8 @@ Radio de escritorio para Windows. Mantienes pulsada una tecla, eliges una estaci
 
 La idea es descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre te recomienda el algoritmo.
 
+> **Versión beta (0.1.0-beta):** ya se usa a diario, pero todavía puede cambiar y tener detalles por pulir.
+>
 > Proyecto personal, sin venta. Spyral no es de Spotify ni está respaldado por Spotify.
 
 ## Qué necesitas (cada persona lo suyo)
@@ -39,7 +41,7 @@ La clave se guarda en el **Administrador de credenciales de Windows**, nunca en 
 
 ### 3. Spyral
 
-1. Descarga `Spyral_0.1.0_x64-setup.exe` de la sección **Releases** de este repositorio.
+1. Descarga `Spyral_0.1.0-beta_x64-setup.exe` de la sección **Releases** de este repositorio.
 2. Ábrelo. Windows puede mostrar "Windows protegió tu PC" porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
 3. Sigue el instalador. No pide permisos de administrador: se instala solo para tu usuario en `%LOCALAPPDATA%\Spyral` y crea accesos directos en el escritorio y en el menú Inicio.
 

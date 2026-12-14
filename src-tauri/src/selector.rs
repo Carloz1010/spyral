@@ -1,7 +1,7 @@
 //! The strip at the top of the screen: which station is selected and when it is shown.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
@@ -19,6 +19,27 @@ const WINDOW: &str = "selector";
 const HEIGHT: f64 = 364.0;
 /// A song can end while the strip is open.
 const REFRESH: Duration = Duration::from_millis(250);
+/// How long the "Spyral is ready" notice stays at the top, fading in and out included.
+const NOTICE_TIME: Duration = Duration::from_millis(3300);
+/// The first reading of the playlists can take a while; after this the notice is dropped.
+const NOTICE_WAIT: Duration = Duration::from_secs(180);
+
+/// The short notice shown once at the top when the app starts, so the person knows it works.
+#[derive(Clone, Copy)]
+enum Notice {
+    Waiting(Instant),
+    Showing(Instant),
+    Done,
+}
+
+/// What the notice says: ready to use, or a problem to look at in the main window.
+#[derive(Clone, Serialize)]
+struct NoticeView {
+    ready: bool,
+    failure: Option<Failure>,
+    /// The key that opens the strip, like "Tab".
+    key: String,
+}
 
 /// Everything the strip needs to draw itself.
 #[derive(Clone, Serialize)]
@@ -62,11 +83,17 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
     let radio = app.state::<Radio>();
     let mut choice = Choice::default();
     let mut open = false;
+    let mut notice = Notice::Waiting(Instant::now());
     loop {
-        let Ok(signal) = next_signal(inbox, open) else {
+        let busy = open || !matches!(notice, Notice::Done);
+        let Ok(signal) = next_signal(inbox, busy) else {
             return;
         };
         let snapshot = radio.snapshot();
+        // Any key means the person is already using the strip: the notice gives way.
+        if signal.is_some() {
+            notice = Notice::Done;
+        }
         match signal {
             Some(Signal::Open) => choice.open(&snapshot),
             Some(Signal::Left) => choice.step(&snapshot, false),
@@ -95,10 +122,10 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
             | None => {}
         }
         let was_open = open;
-        open = !matches!(
-            signal,
-            Some(Signal::Accept | Signal::TurnOff | Signal::Cancel)
-        );
+        // Only a key opens or closes the strip; a tick of the clock leaves it as it was.
+        if let Some(key) = signal {
+            open = !matches!(key, Signal::Accept | Signal::TurnOff | Signal::Cancel);
+        }
         let Some(window) = app.get_webview_window(WINDOW) else {
             return;
         };
@@ -109,9 +136,50 @@ fn run(app: &AppHandle, inbox: &Receiver<Signal>) {
                 let _ = show(&window);
             }
         } else {
-            let _ = window.hide();
+            notice = show_notice(app, &window, &snapshot, notice);
+            if !matches!(notice, Notice::Showing(_)) {
+                let _ = window.hide();
+            }
         }
     }
+}
+
+/// Shows the notice once the radio is ready (or has a problem) and hides it after a moment.
+/// It is sent again on every tick, in case the strip's page was still loading the first time.
+fn show_notice(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    snapshot: &Snapshot,
+    notice: Notice,
+) -> Notice {
+    let since = match notice {
+        Notice::Done => return Notice::Done,
+        Notice::Waiting(since) => {
+            let settled = is_ready(snapshot) || snapshot.failure.is_some();
+            if !settled {
+                let late = since.elapsed() > NOTICE_WAIT;
+                return if late { Notice::Done } else { notice };
+            }
+            // This only fails while the app is closing.
+            let _ = show(window);
+            Instant::now()
+        }
+        Notice::Showing(since) if since.elapsed() > NOTICE_TIME => return Notice::Done,
+        Notice::Showing(since) => since,
+    };
+    let key = app
+        .state::<Saved>()
+        .settings
+        .lock()
+        .map(|settings| settings.key.clone())
+        .unwrap_or_default();
+    let view = NoticeView {
+        ready: is_ready(snapshot),
+        failure: snapshot.failure.filter(|_| !is_ready(snapshot)),
+        key,
+    };
+    let _ = window.emit_to(WINDOW, "notice", view);
+    Notice::Showing(since)
 }
 
 /// While the strip is open, `None` means it is time to refresh it. An error means the app closed.

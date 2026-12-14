@@ -123,6 +123,11 @@ export function App() {
   return (
     <main>
       <section className="display" aria-live="polite">
+        <p className="brand">
+          <img src={appLogo} alt="" />
+          Spyral <span className="beta">Beta</span>
+        </p>
+        <div className="display-body">
         <Display radio={radio} />
         {heart.message && (
           <p className="like-message" role="status">
@@ -149,6 +154,7 @@ export function App() {
             </button>
           )}
         </p>
+        </div>
       </section>
 
       <div className="actions">
@@ -292,6 +298,7 @@ function Display({ radio }: { radio: Snapshot }) {
   return (
     <div className="message">
       <img className="app-logo" src={appLogo} alt="Spyral" />
+      <span className="beta">Beta</span>
       <h1>{texts[radio.status]}</h1>
       {radio.status === "preparing" && ready < count && (
         <p>

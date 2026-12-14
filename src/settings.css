@@ -147,3 +147,9 @@
   color: var(--accent);
   text-decoration: underline;
 }
+
+.settings .version {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}

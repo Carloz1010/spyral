@@ -44,6 +44,7 @@ export function Settings() {
       <header>
         <img src={appLogo} alt="" />
         <h1>Configuración</h1>
+        <span className="beta">Beta</span>
       </header>
 
       <section>
@@ -114,6 +115,7 @@ export function Settings() {
           {problem}
         </p>
       )}
+      <p className="version">Spyral {settings.version}</p>
     </main>
   );
 }

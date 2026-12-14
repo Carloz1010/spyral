@@ -74,10 +74,11 @@ struct SettingsView {
     device_name: &'static str,
     /// The app the person created in Spotify's dashboard, for Liked Songs.
     client_id: String,
+    version: String,
 }
 
 #[tauri::command]
-fn get_settings(saved: State<'_, Saved>) -> Result<SettingsView, String> {
+fn get_settings(app: tauri::AppHandle, saved: State<'_, Saved>) -> Result<SettingsView, String> {
     let settings = saved
         .settings
         .lock()
@@ -89,6 +90,7 @@ fn get_settings(saved: State<'_, Saved>) -> Result<SettingsView, String> {
         autostart: autostart::is_on(),
         device_name: soloist::DEVICE_NAME,
         client_id: settings.client_id.clone(),
+        version: app.package_info().version.to_string(),
     })
 }
 

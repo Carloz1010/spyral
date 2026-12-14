@@ -10,6 +10,8 @@ export interface Settings {
   deviceName: string;
   /** The app the person created in Spotify's dashboard; empty until then. */
   clientId: string;
+  /** Like "0.1.0-beta". */
+  version: string;
 }
 
 export const getSettings = () => invoke<Settings>("get_settings");

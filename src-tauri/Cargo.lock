@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "spyral"
-version = "0.1.0"
+version = "0.1.0-beta"
 dependencies = [
  "keyring",
  "rand",

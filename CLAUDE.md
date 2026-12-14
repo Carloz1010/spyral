@@ -27,7 +27,8 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Mantener Tab más de 1 s abre el selector; flechas ← → recorren; soltar Tab sintoniza. Solo entonces carga la canción. Con el selector abierto, ↑ ↓ suben y bajan el volumen (el paso de Configuración) y lo muestran, A apaga la radio, R actualiza las playlists y Q guarda en Me gusta la canción que suena (si ya está, solo avisa; nunca la quita); cada toque cuenta una vez. (Se probó F8 y no gustó.)
 - Un toque corto de Tab debe seguir funcionando normal en Windows. Alt+Tab, Ctrl+Tab, Shift+Tab y Win+Tab no se tocan.
 - Secuencia fija: bajar el volumen poco a poco hasta 0 → play → esperar `track_changed` → seek → subir el volumen poco a poco. Sin estática: se probó y no gustó.
-- La ventana nunca roba el foco a la app o juego activo.
+- La ventana nunca roba el foco a la app o juego activo. La ventana principal arranca oculta y sin foco (`"focus": false`); solo lo toma al abrirla a propósito.
+- Al abrir Spyral (también al iniciar Windows), cuando la radio queda lista aparece arriba un aviso de unos 3 s: «Spyral está lista · Mantén Tab para elegir estación», o el problema si hay uno. Usa la ventana de la franja, no roba el foco y cede si se pulsa la tecla del selector.
 - Animación pedida por el usuario: en la franja, al cambiar de estación las portadas se deslizan y la elegida crece (240 ms), y el nombre y la canción aparecen con un fundido. Al abrir la franja no hay deslizamiento. Respeta "reducir movimiento" de Windows.
 
 ## Reglas de Spotify (obligatorias)
@@ -52,4 +53,4 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Interfaz en español; código y commits en inglés. Sin `any` en TypeScript ni `unwrap()` en Rust fuera de tests.
 - Una tarea termina cuando pasan `cargo test`, `cargo clippy -- -D warnings` y `npm run build`, y se probó en la app.
 - Si algo no se pudo probar, decirlo.
-- Al terminar cada tarea (pruebas pasadas y probada en la app), hacer commit y push a `main` de https://github.com/Carloz1010/spyral (privado) sin preguntar, tras revisar que no van claves ni datos personales. Nunca a otro repositorio ni a otra cuenta; nunca `push --force`. Si una tarea queda a medias o sin probar, no se sube: avisar.
+- No hacer commit ni push sin que el usuario lo pida. Cuando lo pida, subir a `main` de https://github.com/Carloz1010/spyral (privado) con la cuenta Carloz1010 (ya fijada en la configuración de git del proyecto), tras revisar que no van claves ni datos personales. Nunca otro repositorio ni otra cuenta; nunca `push --force`.

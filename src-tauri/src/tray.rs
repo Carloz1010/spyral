@@ -32,6 +32,9 @@ struct Shown {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<Tray> {
+    // Shown, not clickable: which version this is.
+    let version = app.package_info().version.to_string();
+    let about = MenuItem::new(app, format!("Spyral Beta · {version}"), false, None::<&str>)?;
     let open = MenuItem::with_id(app, OPEN, "Abrir Spyral", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, SETTINGS, "Configuración…", true, None::<&str>)?;
     let power = MenuItem::with_id(app, POWER, "Encender radio", false, None::<&str>)?;
@@ -49,6 +52,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<Tray> {
     let menu = Menu::with_items(
         app,
         &[
+            &about,
+            &line()?,
             &open,
             &line()?,
             &power,
@@ -61,7 +66,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<Tray> {
         ],
     )?;
     let mut builder = TrayIconBuilder::with_id("spyral")
-        .tooltip("Spyral")
+        .tooltip("Spyral Beta")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event({
@@ -179,7 +184,7 @@ impl Tray {
             tooltip: match (is_on, station) {
                 (true, Some(name)) => format!("Spyral: {name}"),
                 _ if is_ready => "Spyral: radio apagada".to_owned(),
-                _ => "Spyral".to_owned(),
+                _ => "Spyral Beta".to_owned(),
             },
             is_on,
             can_power: is_ready,

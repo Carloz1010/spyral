@@ -184,7 +184,7 @@ img.tile {
   border-top: 1px solid rgb(255 255 255 / 8%);
 }
 
-.hint {
+.hints .hint {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -194,7 +194,7 @@ img.tile {
 }
 
 /* A thin line between shortcuts, like the controls at the foot of a game screen. */
-.hint + .hint {
+.hints .hint + .hint {
   margin-left: 22px;
   padding-left: 22px;
   border-left: 1px solid rgb(255 255 255 / 12%);
@@ -304,4 +304,79 @@ img.tile {
   width: 30px;
   height: 30px;
   fill: #ff3b5c;
+}
+
+/* The notice at start-up: a small pill at the top that fades in and out by itself. */
+.notice-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 18px;
+}
+
+.notice-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px 10px 12px;
+  border-radius: 999px;
+  background: rgb(22 22 26 / 94%);
+  font-size: 1.1rem;
+  white-space: nowrap;
+  animation: notice 3300ms ease both;
+}
+
+.notice-pill img {
+  width: 30px;
+  height: 30px;
+}
+
+.notice-pill strong {
+  font-weight: 600;
+}
+
+.notice-line {
+  width: 1px;
+  height: 20px;
+  background: rgb(255 255 255 / 18%);
+}
+
+.notice-pill > span:last-child {
+  color: #d3d1c7;
+}
+
+.notice-pill kbd {
+  display: inline-block;
+  min-width: 28px;
+  height: 28px;
+  margin: 0 2px;
+  padding: 0 6px;
+  border-bottom: 3px solid #24242b;
+  border-radius: 7px;
+  background: #3a3a44;
+  color: #fff;
+  font: 600 0.95rem/26px "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  text-align: center;
+}
+
+@keyframes notice {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+
+  8%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-pill {
+    animation: none;
+  }
 }

@@ -4,11 +4,13 @@ import { type LikeStatus, likeShortMessages } from "./likes";
 import { failureMessages, refreshMessages } from "./messages";
 import { preloadCovers, usePlaylistCover } from "./playlistCover";
 import {
+  type Failure,
   radioState,
   type SelectorView,
   type Station,
   watchSelector,
 } from "./radio";
+import appLogo from "./assets/spyral-logo.svg";
 import { SpotifyImage } from "./SpotifyImage";
 import { SpotifyLogo } from "./SpotifyLogo";
 import { StationIcon } from "./StationIcon";
@@ -18,7 +20,23 @@ import "./selector.css";
 /** The strip at the top of the screen. Rust decides when it is visible and what is selected. */
 export function Selector() {
   const [view, setView] = useState<SelectorView | null>(null);
-  useEffect(() => watchSelector(setView), []);
+  const [notice, setNotice] = useState<NoticeView | null>(null);
+  useEffect(
+    () =>
+      watchSelector((next) => {
+        setNotice(null);
+        setView(next);
+      }),
+    [],
+  );
+  useEffect(() => {
+    const unlisten = listen<NoticeView>("notice", (event) =>
+      setNotice((now) => now ?? event.payload),
+    );
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, []);
   const liked = useLikeAnswer();
   const likedSongs = useLikedSongs(view?.track?.uri ?? null, view);
   const wheel = useWheel(view);
@@ -27,6 +45,8 @@ export function Selector() {
       preloadCovers(radio.stations.map((station) => station.uri)),
     );
   }, []);
+
+  if (notice) return <ReadyNotice notice={notice} />;
 
   if (!view) return null;
 
@@ -253,6 +273,36 @@ function Tile({ index, station, selected }: TileProps) {
         <span>{station.name}</span>
       </div>
     </SpotifyImage>
+  );
+}
+
+/** Shown once at the top when Spyral starts. Rust sends it again every moment it lasts. */
+interface NoticeView {
+  ready: boolean;
+  failure: Failure | null;
+  key: string;
+}
+
+function ReadyNotice({ notice }: { notice: NoticeView }) {
+  return (
+    <div className="notice-wrap">
+      <div className="notice-pill" role="status">
+        <img src={appLogo} alt="" />
+        <strong>
+          {notice.ready || !notice.failure
+            ? "Spyral está lista"
+            : failureMessages[notice.failure].title}
+        </strong>
+        <span className="notice-line" />
+        {notice.ready ? (
+          <span>
+            Mantén <kbd>{notice.key}</kbd> para elegir estación
+          </span>
+        ) : (
+          <span>Abre Spyral desde el ícono junto al reloj</span>
+        )}
+      </div>
+    </div>
   );
 }
 
