@@ -1,0 +1,49 @@
+﻿SPYRAL: ACUERDO DE USO Y PRIVACIDAD
+Última actualización: 14 de diciembre de 2026
+
+Spyral es un programa personal y gratuito, sin venta, hecho por Carloz1010. No es de Spotify ni está respaldado por Spotify. Al pulsar «Acepto» aceptas este acuerdo. Si no estás de acuerdo, no instales Spyral.
+
+
+PARTE 1. ACUERDO DE USO
+
+1. Uso personal. Usa Spyral solo para escuchar música tú, sin fines comerciales. No lo uses para emitir o reproducir música en público ni en un negocio.
+
+2. Tu acceso a Spotify. Necesitas Spotify Premium, tu propia copia de Spotify Soloist y tu propia clave. No compartas tu clave. Al usar Spotify y Soloist también aplican los términos de Spotify.
+
+3. Lo que no puedes hacer. No puedes modificar la plataforma, el servicio ni el contenido de Spotify, ni crear obras derivadas de ellos. Tampoco puedes descompilarlos, desensamblarlos, aplicarles ingeniería inversa ni convertirlos de otra forma en código fuente o en otra forma legible, hasta donde la ley lo permita.
+
+4. Sin garantías. Spyral se entrega tal como está, sin garantías de ningún tipo. Tampoco se da ninguna garantía en nombre de Spotify. Quedan excluidas todas las garantías implícitas sobre la plataforma, el servicio y el contenido de Spotify, incluidas las de comerciabilidad, adecuación para un fin determinado y no infracción.
+
+5. Responsabilidad. El autor de Spyral, y no Spotify, es responsable de Spyral. Spotify y los demás terceros no tienen ninguna responsabilidad por este programa. La responsabilidad del autor se limita hasta donde la ley lo permita.
+
+6. Spotify como beneficiario. Spotify es tercero beneficiario de este acuerdo y puede exigir directamente su cumplimiento.
+
+7. Código abierto. El código de Spyral tiene licencia MIT, que puedes leer en el repositorio. Este acuerdo no limita lo que esa licencia te permite hacer con el código de Spyral. La licencia MIT no cubre a Spotify, a Soloist, sus marcas ni su contenido.
+
+
+PARTE 2. PRIVACIDAD
+
+El uso de tus datos en Spyral se rige por esta política.
+
+1. Qué recibe el autor: nada. Spyral no tiene servidor, cuentas, estadísticas, publicidad ni seguimiento. Tus datos no se envían al autor, no se venden y no se comparten con terceros distintos de Spotify.
+
+2. Qué se guarda en tu PC:
+   - Tus ajustes, tu volumen, tu última estación, tus estaciones y los nombres y canciones de tus playlists, en %APPDATA%\com.spyral.app.
+   - Las direcciones de las portadas y otros archivos temporales de la ventana, en %LOCALAPPDATA%\com.spyral.app.
+   - Tu clave de Soloist y, si conectas Me gusta, el permiso de Spotify, en el Administrador de credenciales de Windows.
+   - Soloist, que es de Spotify, guarda tu sesión y sus propios archivos en la carpeta Soloist de tu usuario.
+
+3. Para qué se usa: para reproducir tus estaciones y mostrar la canción que suena. Si conectas Me gusta, Spyral también lee el nombre de tu cuenta, consulta si la canción que suena ya está en tus Me gusta y la guarda cuando pulsas Q. No lee nada más de tu cuenta.
+
+4. Con quién se conecta: Spyral solo se comunica con Spotify. La reproducción la hace Soloist, y lo que Spotify recibe se rige por la política de privacidad de Spotify.
+
+5. Teclado: Spyral solo reacciona a sus propias teclas. No guarda ni registra lo que escribes.
+
+6. Cookies: Spyral no usa cookies propias ni permite que otros pongan cookies para seguirte. Las páginas de Spotify que Spyral abre en tu navegador pueden usar las suyas; puedes administrarlas en tu navegador.
+
+7. Cómo desconectarte y borrar tus datos:
+   - Me gusta: en Spyral, Configuración > Me gusta > Desconectar. El permiso se borra de tu PC en ese momento.
+   - También puedes quitar el acceso en https://www.spotify.com/account/apps/
+   - Todo lo demás: desinstala Spyral y borra las carpetas com.spyral.app y Soloist indicadas arriba, y la clave «radio-escritorio/soloist» en el Administrador de credenciales de Windows. Desinstalar no borra esos datos por sí solo.
+
+8. Contacto: si tienes preguntas sobre tus datos, escribe en https://github.com/Carloz1010/spyral/issues. Es una página pública: no pongas ahí claves ni datos personales.

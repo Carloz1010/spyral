@@ -42,7 +42,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Mostrar siempre portada, canción, artista y el logo oficial de Spotify (completo, blanco, mínimo 70 px, sin modificar) en lo que suena.
 - El nombre y la imagen de cada estación son los de su playlist, tal como los da Spotify: nombre por Soloist, imagen por oEmbed (solo playlists públicas). Nada encima de las imágenes ni recortes. Sin datos: nombre de `stations.json` e ícono propio.
 - Uso personal, sin venta. No incluir Soloist en el repositorio ni en el instalador.
-- Se reparte con un instalador NSIS solo para el usuario (sin administrador, en español), creado con `npx tauri build`; va en las Releases de GitHub. Desinstalar no borra los datos de `%APPDATA%\com.spyral.app`.
+- Se reparte con un instalador NSIS solo para el usuario (sin administrador, en español), creado con `npx tauri build`; va en las Releases de GitHub. Desinstalar no borra los datos de `%APPDATA%\com.spyral.app`. El instalador muestra el acuerdo de uso y privacidad (`src-tauri/terms.txt`, UTF-8 con BOM), que Spotify exige aceptar; actualizarlo si cambia qué datos guarda o usa Spyral.
 - Nada de logos, tipografías, audios ni nombres de Rockstar/GTA o Spotify en la marca de la app.
 
 ## Seguridad
