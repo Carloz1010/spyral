@@ -1,134 +1,182 @@
-# Spyral
+<p align="center"><img src="branding/spyral-logo.svg" width="88" alt="Spyral logo"></p>
 
-Radio de escritorio para Windows. Mantienes pulsada una tecla, eliges una estación con las flechas y al soltar empieza a sonar. Cada estación es una playlist de Spotify que avanza sola, como una radio de verdad, aunque no la estés escuchando.
+<h1 align="center">Spyral</h1>
 
-La idea es descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre te recomienda el algoritmo.
+<p align="center">
+  <b>English</b> ·
+  <a href="docs/README.es.md">Español</a>
+</p>
 
-> **Versión beta (0.1.0-beta):** ya se usa a diario, pero todavía puede cambiar y tener detalles por pulir.
+<p align="center"><b>Turn your Spotify playlists into radio stations on your desktop.</b><br>
+Hold a key, pick a station, let go. No skipping, no choosing the next song.<br>
+For Windows 10 and 11. Free and open source.</p>
+
+<p align="center">
+  <a href="https://github.com/Carloz1010/spyral/releases"><b>Download</b></a> ·
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#how-to-use-it"><b>How to use it</b></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Carloz1010/spyral/releases"><img src="https://img.shields.io/github/v/release/Carloz1010/spyral?include_prereleases&label=release&color=FF3B5C" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-3A3A44" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React-3A3A44" alt="Tauri 2, Rust and React">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF3B5C" alt="MIT license"></a>
+</p>
+
+<p align="center"><img src="docs/demo.gif" width="900" alt="Moving through the stations in the Spyral strip: the covers slide and each station starts playing"><br>
+<sub>Hold Tab and the station strip appears at the top of the screen, over whatever you are doing.</sub></p>
+
+I made Spyral to discover music again without having to look for it. Each **station** is a Spotify playlist that keeps
+moving on its own, like a real radio, even while you are not listening: tune in and you land in the middle of whatever
+is on.
+
+It comes with **11 official Spotify playlists**, from reggaeton and salsa to rock and electronic, so you can find new
+songs from day one. They are only a starting point: swap them for your own and make the radio yours with the
+[station editor](#changing-the-stations).
+
+> **Beta.** I use it every day, but it can still change. The app and its installer are **only in Spanish** for now.
 >
-> Proyecto personal, sin venta. Spyral no es de Spotify ni está respaldado por Spotify.
+> Spyral is a personal, non-commercial project. It is not made, endorsed or supported by Spotify.
 
-## Qué necesitas (cada persona lo suyo)
+## What you can do
 
-- **Windows 10 u 11.**
-- **Spotify Premium.** Soloist no funciona con cuentas gratis.
-- **Tu propia clave de Soloist.** Soloist es el reproductor oficial de Spotify para desarrolladores que usa Spyral para sonar. La clave es personal: no la compartas ni la pidas prestada.
-- **Soloist, de la página oficial:** https://developer.spotify.com/documentation/soloist. El asistente de Spyral te lleva ahí. Spyral no lo incluye y no se puede repartir.
-- **Tu propia app en el panel de Spotify**, solo si quieres guardar canciones en Me gusta con la tecla Q. Cada app acepta como máximo a su dueño y a 5 personas más, por eso es mejor que cada uno tenga la suya.
+| Feature | What it does |
+|---|---|
+| **Station strip** | Hold Tab, move with ← →, and stations play as you stop on them. It never takes the focus from your app |
+| **Always moving** | Stations advance even when the radio is off, so you never come back to the same spot |
+| **Your own stations** | Paste a playlist link to add one; replace, remove and reorder them (up to 40) |
+| **What's on now** | Point at a station to see its current song without leaving yours |
+| **Like a song** | Press Q in the strip to save the current song to your Liked Songs (optional) |
+| **Out of the way** | Lives next to the clock, opens with Windows if you want, and fades between stations |
 
-## Instalación
+There is no pause and no skip, on purpose: you change the station or turn the radio off.
 
-### 1. Spyral
+| Main window | Station editor |
+|---|---|
+| ![Main window with the current song and a grid of stations](docs/window.png) | ![Editor to add, replace, remove and reorder stations](docs/stations.png) |
 
-1. Descarga `Spyral_0.1.0-beta_x64-setup.exe` de la sección **Releases** de este repositorio.
-2. Ábrelo. Lo más probable es que Windows muestre un aviso azul o rojo, **"Windows protegió tu PC"** (en inglés, *"Windows protected your PC"*). Es normal: sale con casi cualquier programa nuevo que no tiene firma digital (un certificado de pago) y que todavía pocas personas han descargado. Para seguir:
-   1. Pulsa **Más información** (*More info*).
-   2. Aparece "Editor: Editor desconocido" (*Unknown publisher*) y un botón nuevo: pulsa **Ejecutar de todas formas** (*Run anyway*).
+## What you need
 
-   Hazlo solo con el instalador descargado de las Releases de este repositorio.
-3. Sigue el instalador. No pide permisos de administrador: se instala solo para tu usuario en `%LOCALAPPDATA%\Spyral` y crea accesos directos en el escritorio y en el menú Inicio.
+Read this first: Spyral takes a few more steps than a normal app, because everyone uses **their own** Spotify access.
 
-Para **actualizar**, instala la versión nueva encima: tus ajustes, estaciones y permisos se conservan. Para **desinstalar**, ve a *Configuración de Windows → Aplicaciones* y busca Spyral.
+- **Windows 10 or 11** (x64).
+- **Spotify Premium.** Soloist does not work with free accounts.
+- **[Spotify Soloist](https://developer.spotify.com/documentation/soloist)**, Spotify's official player for
+  developers. Spyral uses it to play the music. It is not included, because it may not be redistributed.
+- **Your own Soloist key**, from the Spotify developer dashboard. It is personal: do not share it.
 
-### 2. Soloist y tu clave (el asistente te guía)
+## Quick start
 
-Spyral vive en el ícono junto al reloj. La primera vez avisará arriba "Falta Soloist": abre Spyral desde ese ícono y verás el asistente con tres pasos:
+### 1. Install Spyral
 
-1. **Abrir la descarga:** abre la página oficial de Soloist. En «Download archives» descarga el archivo de Windows (x86_64).
-2. **Abrir la carpeta:** crea la carpeta `Soloist` en tu carpeta de usuario y la abre. Descomprime ahí todo lo que trae el ZIP.
-3. **Abrir mi panel:** abre tu panel de Spotify para desarrolladores, en «Spotify Soloist API Key». Acepta los términos si los pide, genera la clave, pégala en el asistente y pulsa **Guardar**. La clave va directo al **Administrador de credenciales de Windows**: no se guarda en ningún archivo ni se vuelve a mostrar.
+Download the `x64-setup.exe` file from [Releases](https://github.com/Carloz1010/spyral/releases) and open it. It installs
+only for your user and does not ask for administrator rights.
 
-Al final pulsa **Comprobar**. Si copiaste la clave y usas el historial del portapapeles (Win+V), bórrala de ahí.
+> **Windows will probably warn you** ("Windows protected your PC"). The installer is not digitally signed, so this is
+> expected. Choose **More info → Run anyway**, and only for the installer downloaded from this repository.
 
-Cada versión de Soloist caduca. Cuando caduque, el asistente vuelve a aparecer: descarga la nueva y reemplaza los archivos de la carpeta `Soloist`.
+### 2. Add Soloist and your key
+
+Open Spyral from its icon next to the clock. An assistant takes you through three steps:
+
+1. **Abrir la descarga** opens Spotify's official page. Download the Windows (x86_64) archive.
+2. **Abrir la carpeta** creates and opens the `Soloist` folder in your user folder. Unzip everything there.
+3. **Abrir mi panel** opens your Spotify dashboard. Create the Soloist key, paste it into Spyral and press **Guardar**.
+
+Then press **Comprobar** to check it.
+
+### 3. Connect your Spotify account
+
+Open Spotify on the same computer, press the devices icon and choose **Spyral**. That's it: hold Tab.
 
 <details>
-<summary>Hacerlo a mano, sin el asistente</summary>
+<summary><b>Updating, uninstalling and expired Soloist versions</b></summary>
 
-1. Descomprime Soloist de modo que quede `C:\Users\TuNombre\Soloist\soloist.exe`.
-2. Abre el menú Inicio, busca **Administrador de credenciales** y entra en **Credenciales de Windows → Agregar una credencial genérica**.
-3. Llena **Dirección de red:** `radio-escritorio/soloist`, **Nombre de usuario:** `soloist` y **Contraseña:** tu clave de Soloist. Pulsa **Aceptar**.
+- **Update:** install the new version over the old one. Your settings and stations stay.
+- **Uninstall:** *Windows Settings → Apps → Spyral*. Your data stays in `%APPDATA%\com.spyral.app`; delete that folder
+  if you don't want it. The Soloist key stays in Windows Credential Manager until you remove it there.
+- **Soloist expires:** each Soloist build stops working 90 days after it was made. When that happens the assistant
+  comes back: download the new one and replace the files in the `Soloist` folder.
 
 </details>
 
-### 3. Conectar tu cuenta de Spotify
+<details>
+<summary><b>Turning on Liked Songs (optional)</b></summary>
 
-La primera vez Spyral dirá "Falta conectar tu cuenta":
+Saving songs with Q needs your own app in the Spotify developer dashboard:
 
-1. Abre Spotify en esa misma PC.
-2. Toca el ícono de dispositivos y elige **Spyral**. Spyral sigue solo.
+1. In Spyral open **Configuración → Me gusta** and follow the steps there. Create an app with the redirect URI
+   `http://127.0.0.1:8000/callback` and the **Web API**.
+2. Copy its **Client ID** (the client secret is not needed), paste it into Spyral and press **Conectar**.
+3. Accept in the browser. The permission lasts 180 days.
 
-## Cómo se usa
+</details>
 
-Spyral vive en el ícono junto al reloj. Cerrar la ventana solo la esconde; para salir usa **Salir** en el menú del ícono.
+## How to use it
 
-- **Mantén Tab** más de un segundo: se abre el selector de estaciones.
-- **← →**: cambiar de estación. Al detenerte en una suena enseguida, sin soltar Tab; al soltarlo se queda. (Si prefieres que cambie solo al soltar Tab, desactiva «Sonar mientras recorres las estaciones» en Configuración.)
-- Con el selector abierto:
-  - **↑ ↓** suben y bajan el volumen.
-  - **A** apaga la radio.
-  - **R** actualiza las playlists.
-  - **Q** guarda en Me gusta la canción que suena. El corazón junto a la canción se rellena cuando ya está en tus Me gusta.
-- Un toque corto de Tab sigue funcionando normal, igual que Alt+Tab.
+Hold **Tab** for a second to open the strip. A short Tab, Alt+Tab, Ctrl+Tab and Win+Tab keep working as always.
 
-No hay pausa ni saltar canción: como en la radio, solo cambias de estación o la apagas.
+| While holding Tab | |
+|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> | Change station |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Volume |
+| <kbd>A</kbd> | Turn the radio off |
+| <kbd>R</kbd> | Read the playlists again (the music stops for a few seconds) |
+| <kbd>Q</kbd> | Save the song to Liked Songs |
 
-En la ventana de Spyral también puedes:
-- cambiar el **volumen** con su control, debajo de la canción;
-- ver cuánto lleva la canción, en la barra fina (no se puede adelantar);
-- con la radio apagada, pulsar **Encender** para volver a la última estación;
-- pasar el mouse por una estación para ver **qué suena ahí ahora**, sin cambiarte.
+In **Configuración** you can change the key (Tab or F1–F12), the volume step, whether stations play as you go
+through them and whether Spyral opens with Windows.
 
-En **Configuración** (menú del ícono o botón de la ventana) puedes cambiar la tecla del selector (Tab o F1–F12), el paso del volumen, el inicio con Windows y la cuenta de Spotify.
+The strip shows over games in borderless mode, but not in exclusive full screen: that is a Windows limit.
 
-## Me gusta con la tecla Q (opcional)
+### Changing the stations
 
-1. En Spyral abre **Configuración** y baja hasta **Me gusta**.
-2. Sigue los pasos que aparecen ahí para crear tu app en el panel de desarrolladores de Spotify:
-   - Nombre: Spyral.
-   - Redirect URI: `http://127.0.0.1:8000/callback`
-   - API: Web API.
-3. Copia el **Client ID** (el *Client secret* no hace falta), pégalo en Spyral y pulsa **Conectar**.
-4. Acepta en el navegador. El permiso dura 180 días y queda guardado en el Administrador de credenciales.
+Press **Editar**, next to "Estaciones". In Spotify use **Share → Copy link to playlist** on any playlist and paste it
+under "Agregar estación". When you press **Guardar cambios** the radio restarts for a few seconds. Only public playlists
+show their cover. **Volver a las originales** brings back the 11 original stations.
 
-## Cambiar las estaciones
+## Privacy
 
-Pulsa **Editar**, junto a «Estaciones» en la ventana de Spyral:
+Spyral has no accounts, analytics or telemetry, and no server of its own.
 
-- **Agregar:** en Spotify, en la playlist que quieras, pulsa **Compartir → Copiar enlace** y pégalo en «Agregar estación».
-- **Cambiar:** pega el enlace de otra playlist en lugar de una estación.
-- **Quitar:** siempre queda al menos una.
-- **↑ ↓:** cambian el orden, que es el mismo de la franja.
+| | |
+|---|---|
+| **On your computer** | Settings, stations, and the names and songs of your playlists, in `%APPDATA%\com.spyral.app` |
+| **In Windows Credential Manager** | Your Soloist key and, if you turned it on, the Liked Songs permission. Never in a file |
+| **On the internet** | Only Spotify: Soloist plays the music, and Spyral asks Spotify for covers, whether there is a connection and, if you turned it on, Liked Songs |
+| **Keyboard** | Spyral reacts only to its own keys. It never stores or logs what you type |
 
-Pulsa **Guardar cambios**: la radio se reinicia unos segundos y lee las playlists nuevas. El nombre y la portada son los de Spotify (solo las playlists públicas muestran su portada). Tu lista se guarda en `%APPDATA%\com.spyral.app\stations.json`, así que actualizar Spyral no la borra. **Volver a las originales** recupera las 11 estaciones de fábrica.
+You can remove Spyral's access at any time in your [Spotify account](https://www.spotify.com/account/apps/).
 
-## Tus datos
+## Development
 
-- Tu volumen, tu última estación, tus estaciones y tus ajustes se guardan en `%APPDATA%\com.spyral.app`.
-- La clave de Soloist y el permiso de Me gusta están en el Administrador de credenciales de Windows.
-- Spyral solo recibe órdenes desde tu propia PC (127.0.0.1), y el detector de teclado solo reacciona a sus teclas; no guarda ni registra lo que escribes.
-
-## Créditos
-
-- Fuente [Barlow](https://github.com/jpt/barlow), de The Barlow Project Authors, con licencia SIL Open Font License 1.1 (`src/assets/fonts/OFL.txt`).
-
-## Compilarlo tú mismo
-
-Solo si quieres cambiar el código. Necesitas:
-- [Node.js](https://nodejs.org) LTS.
-- [Rust](https://rustup.rs).
-- Las herramientas de compilación de C++ de Visual Studio (ver los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/)).
+Spyral is built with [Tauri 2](https://v2.tauri.app): Rust for the keyboard, Soloist and the radio, and React with
+TypeScript for the interface. You need [Node.js](https://nodejs.org) LTS, [Rust](https://rustup.rs) and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```powershell
 npm install
-npx tauri build
+npx tauri dev     # run it
+npx tauri build   # create the installer in src-tauri\target\release\bundle\nsis
 ```
 
-El instalador queda en `src-tauri\target\release\bundle\nsis\`. La primera vez, Tauri descarga NSIS (unos 2 MB), la herramienta que arma el instalador. Con `npx tauri build --no-bundle` sale solo el programa, en `src-tauri\target\release\spyral.exe`.
-
-Antes de proponer un cambio, deben pasar:
+Before proposing a change, these must pass:
 
 ```powershell
-cd src-tauri; cargo test; cargo clippy -- -D warnings; cd ..
 npm run build
+cd src-tauri
+cargo test
+cargo clippy -- -D warnings
 ```
+
+Found a problem or have an idea? [Open an issue](https://github.com/Carloz1010/spyral/issues). Please never paste
+your Soloist key there.
+
+## License
+
+The code is under the [MIT license](LICENSE). It does not cover:
+
+- **Spotify's name, logo, covers and Soloist**, which belong to Spotify and their owners. Using Spyral also means
+  following [Spotify's terms](https://developer.spotify.com/terms).
+- **The [Barlow](https://github.com/jpt/barlow) font**, under the [SIL Open Font License 1.1](src/assets/fonts/OFL.txt).
