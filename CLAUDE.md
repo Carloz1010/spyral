@@ -1,5 +1,5 @@
 # Spyral: radio de escritorio con Spotify
-App personal para Windows: mantener una tecla abre un selector de estaciones; cada estación es una playlist de Spotify.
+App personal para Windows y Android: en Windows, mantener una tecla abre un selector de estaciones; en Android, una barra lateral. Cada estación es una playlist de Spotify.
 
 ## Marca
 - Nombre: **Spyral** (se pronuncia "spiral"). Idea: descubrir canciones por casualidad dejando sonar una estación, fuera de lo que siempre recomienda el algoritmo.
@@ -15,6 +15,13 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - Versión instalada de Soloist: 2.0.0.24. **Caduca el 11 de marzo de 2027**; descargar la nueva antes y actualizar esta línea.
 - Librerías de Rust aprobadas: `tungstenite`, `keyring`, `rand`, `serde`, `serde_json`, `windows-sys` (solo para el teclado).
 - Documentación: https://developer.spotify.com/documentation/soloist. Consultarla antes de usar un comando; no inventar.
+
+## Android (carpeta `android/`, diseño en `docs/superpowers/specs/2026-12-20-android-design.md`)
+- Kotlin nativo, sin Tauri. Audio y Me gusta: Spotify App Remote 0.8.0 y Spotify Auth 2.1.0 (archivos `.aar` oficiales de las Releases de github.com/spotify/android-sdk, en `android/app/libs/`). Duraciones de canciones: API web oficial (`/v1/tracks`). Documentación: https://developer.spotify.com/documentation/android.
+- Librerías aprobadas: el kit de Spotify, Gson, androidx core, appcompat, activity y browser. Ninguna otra sin aprobación.
+- Controles: una barra lateral (rayita roja en el borde que se arrastra para abrir un menú con portadas). Nunca botones en los ajustes rápidos ni una segunda notificación visible: solo una notificación mínima y silenciosa del servicio.
+- Transición: pedir a Android un foco de audio breve para bajar solo a Spotify → pausa → saltar → pausa → ir al segundo → continuar → devolver el foco. Nunca tocar el volumen general del teléfono. Sin volumen dentro de Spyral.
+- Una tarea de Android termina cuando pasan `gradlew testDebugUnitTest`, `gradlew lintDebug` y `gradlew assembleDebug` (con `JAVA_HOME` en el jbr de Android Studio) y se probó en el teléfono.
 
 ## Reglas de producto
 - Sin pausa, adelantar, atrasar ni saltar canción: solo cambiar de estación o apagar la radio.
@@ -52,7 +59,7 @@ App personal para Windows: mantener una tecla abre un selector de estaciones; ca
 - El detector de teclado solo reacciona a las teclas configuradas; nunca guarda ni registra otras.
 
 ## Forma de trabajar
-- El usuario no conoce Rust ni Tauri: explicar cada paso y decisión en español y con palabras simples.
+- El usuario no conoce Rust, Tauri ni Kotlin: explicar cada paso y decisión en español y con palabras simples.
 - Construir solo el MVP: 11 estaciones oficiales (orden de `stations.json`) y la tecla (Tab) en `stations.json`, selector, transición suave y "Radio apagada".
 - Fuera del MVP, no hacer sin pedirlo: pantalla de ajustes, login web, Mac/Linux, animaciones.
 - Una tarea a la vez; plan corto antes de tocar más de 3 archivos. La solución más simple gana.

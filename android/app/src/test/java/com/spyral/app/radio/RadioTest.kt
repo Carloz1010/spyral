@@ -1,0 +1,512 @@
+package com.spyral.app.radio
+
+import com.spyral.app.spotify.Ducker
+import com.spyral.app.spotify.HttpResult
+import com.spyral.app.spotify.PlayState
+import com.spyral.app.spotify.Player
+import com.spyral.app.spotify.WebApi
+import com.spyral.app.store.CachedStation
+import com.spyral.app.store.Store
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import kotlin.random.Random
+
+class RadioTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val calls = mutableListOf<String>()
+    private var clock = 1_000_000L
+
+    private val a = "spotify:playlist:a"
+    private val b = "spotify:playlist:b"
+    private val c = "spotify:playlist:c"
+    private fun songs(prefix: String) = listOf(
+        Track("spotify:track:${prefix}1", "${prefix}1", "x", 165_000, 0),
+        Track("spotify:track:${prefix}2", "${prefix}2", "x", 200_000, 1),
+        Track("spotify:track:${prefix}3", "${prefix}3", "x", 100_000, 2),
+    )
+
+    private inner class FakePlayer : Player {
+        override var onState: ((PlayState) -> Unit)? = null
+        var current: PlayState? = null
+        var liked = false
+        var loadMs = 0L
+        var connected = true
+        var skipWorks = true
+        var playingWorks = true
+        var crossfade = 0L
+        var throwOnSkip = false
+        var goOfflineOnSkip = false
+
+        /** What waitForFreshState answers after a reconnection. */
+        var fresh: PlayState? = null
+
+        /** Songs that waitForTrack answers instead of the asked one, used once each. */
+        val wrongAnswers = ArrayDeque<String>()
+
+        /** What Spotify says each song lasts; unknown songs say 0. */
+        val realDurations = (songs("a") + songs("b")).associate { it.uri to it.durationMs }.toMutableMap()
+
+        fun at(uri: String, pos: Long, paused: Boolean, atMs: Long = clock) =
+            PlayState(uri, uri, "x", null, realDurations[uri] ?: 0, pos, paused, atMs)
+
+        override fun connected() = connected
+        override fun crossfadeMs() = crossfade
+        override fun waitForFreshState(timeoutMs: Long): PlayState? { calls += "waitForFreshState"; current = fresh ?: current; return fresh }
+
+        override fun prepare(): Boolean { calls += "prepare"; return true }
+        override fun skipTo(playlistUri: String, index: Int): Boolean {
+            calls += "skipTo $index"
+            if (throwOnSkip) throw IllegalStateException("broken")
+            if (goOfflineOnSkip) online = false
+            return skipWorks
+        }
+        override fun pause(): Boolean { calls += "pause"; current = current?.copy(paused = true); return true }
+        override fun resume(): Boolean { calls += "resume"; current = current?.copy(paused = false); return true }
+        override fun seek(ms: Long): Boolean { calls += "seek $ms"; return true }
+        override fun state(): PlayState? = current
+        override fun waitForTrack(uri: String, timeoutMs: Long): PlayState? {
+            calls += "waitForTrack $uri"
+            clock += loadMs
+            current = at(wrongAnswers.removeFirstOrNull() ?: uri, 0, false)
+            return current
+        }
+        override fun waitForPosition(ms: Long, timeoutMs: Long): Boolean { calls += "waitForPosition"; return true }
+        override fun waitForPlaying(timeoutMs: Long): Boolean { calls += "waitForPlaying"; return playingWorks }
+        override fun isLiked(uri: String): Boolean { calls += "isLiked"; return liked }
+        override fun like(uri: String): Boolean { calls += "like"; liked = true; return true }
+
+        fun emit(uri: String, paused: Boolean) {
+            current = at(uri, 0, paused)
+            onState?.invoke(current ?: return)
+        }
+    }
+
+    private val ducker = object : Ducker {
+        override fun duck(): Boolean { calls += "duck"; return true }
+        override fun release() { calls += "release"; clock += releaseMs }
+    }
+
+    /** Real releases wait 150 ms; tests that care about timing set it. */
+    private var releaseMs = 0L
+
+    private val player = FakePlayer()
+    private val catalogCalls = mutableListOf<String>()
+    private val catalogOverride = mutableMapOf<String, List<CatalogItem>>()
+
+    /** When set, the radio's steps wait here instead of running at once (like the real worker thread). */
+    private var queue: ArrayDeque<() -> Unit>? = null
+    private var online = true
+    private lateinit var store: Store
+    private lateinit var radio: Radio
+    private var last: Snapshot? = null
+
+    @Before
+    fun setUp() {
+        store = Store(tmp.root) {
+            """{"stations":[{"name":"A","uri":"$a"},{"name":"B","uri":"$b"},{"name":"C","uri":"$c"}]}"""
+        }
+        val wall = System.currentTimeMillis()
+        store.saveCache(mapOf(a to CachedStation(songs("a"), wall), b to CachedStation(songs("b"), wall)))
+        store.saveDurations((songs("a") + songs("b")).associate { it.uri to it.durationMs })
+        val catalog = Catalog { uri ->
+            catalogCalls += uri
+            catalogOverride[uri] ?: songs(uri.removePrefix("spotify:playlist:")).map { CatalogItem(it.uri, it.name, it.artist) }
+        }
+        val library = Library(store, catalog, WebApi { _, _ -> HttpResult(500, "", null) }) { System.currentTimeMillis() }
+        radio = Radio(player, ducker, library, store, { clock }, { step -> queue?.addLast(step) ?: step() }, { null }, Random(7)) { online }
+        radio.onSnapshot = { last = it }
+    }
+
+    private fun timeline(station: Int): Timeline = radio.timeline(station) ?: error("no timeline")
+
+    /** Starts off, puts station 0's clock at a known place and tunes it. */
+    private fun tuneKnown(station: Int = 0, positionMs: Long = 10_000) {
+        radio.start(playLast = false)
+        timeline(station).set(Spot(0, positionMs), clock)
+        radio.tune(station)
+    }
+
+    @Test
+    fun tuneRunsTheExactSequence() {
+        tuneKnown()
+        val track = timeline(0).track(0)
+        assertEquals(
+            listOf(
+                "prepare", "duck", "pause", "skipTo ${track.playlistIndex}", "waitForTrack ${track.uri}", "pause",
+                "seek 10150", "waitForPosition", "resume", "waitForPlaying", "release", "isLiked",
+            ),
+            calls,
+        )
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(0, last?.current)
+        assertEquals(a, store.lastStation())
+    }
+
+    @Test
+    fun tuneTargetAccountsForLoadingTime() {
+        player.loadMs = 1_000
+        tuneKnown()
+        assertTrue(calls.toString(), "seek 11150" in calls)
+    }
+
+    @Test
+    fun tooCloseToEndStartsNextSong() {
+        radio.start(playLast = false)
+        val first = timeline(0).track(0)
+        timeline(0).set(Spot(0, first.durationMs - 1_500), clock)
+        radio.tune(0)
+        val next = timeline(0).track(1)
+        assertTrue(calls.toString(), "skipTo ${next.playlistIndex}" in calls)
+        assertTrue(calls.toString(), "seek 0" in calls)
+    }
+
+    @Test
+    fun songEndJumpsToTimelineNextWithoutSeek() {
+        tuneKnown()
+        val next = timeline(0).track(1)
+        calls.clear()
+        clock += timeline(0).msLeft(clock) - 300
+        radio.onTick()
+        assertEquals(listOf("duck", "skipTo ${next.playlistIndex}", "waitForTrack ${next.uri}", "release", "isLiked"), calls)
+        assertEquals(Spot(1, 0), timeline(0).at(clock))
+    }
+
+    @Test
+    fun ticksFarFromTheEndDoNothing() {
+        tuneKnown()
+        calls.clear()
+        clock += 5_000
+        radio.onTick()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun spotifyAdvancingOnItsOwnIsCorrected() {
+        tuneKnown()
+        val next = timeline(0).track(1)
+        calls.clear()
+        clock += timeline(0).msLeft(clock) + 200
+        player.emit("spotify:track:somewhere-else", paused = false)
+        assertEquals(listOf("duck", "skipTo ${next.playlistIndex}", "waitForTrack ${next.uri}", "release", "isLiked"), calls)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun choosingAnotherSongInSpotifyTurnsRadioOff() {
+        tuneKnown()
+        calls.clear()
+        clock += 20_000
+        player.emit("spotify:track:chosen-by-hand", paused = false)
+        assertTrue(calls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun externalPauseTurnsRadioOff() {
+        tuneKnown()
+        calls.clear()
+        player.emit(timeline(0).track(0).uri, paused = true)
+        assertTrue(calls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(a, store.lastStation())
+    }
+
+    @Test
+    fun startWithoutLastStationStaysOffAndSilent() {
+        radio.start(playLast = true)
+        assertTrue(calls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(listOf(true, true, false), last?.available)
+    }
+
+    @Test
+    fun startWithLastStationTunesIt() {
+        store.saveLastStation(b)
+        radio.start(playLast = true)
+        assertTrue(calls.toString(), calls.any { it.startsWith("skipTo") })
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(1, last?.current)
+    }
+
+    @Test
+    fun startOpenedByTheSystemDoesNotPlay() {
+        store.saveLastStation(b)
+        radio.start(playLast = false)
+        assertTrue(calls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun likeNeverRepeatsOrRemoves() {
+        tuneKnown()
+        player.liked = true
+        calls.clear()
+        radio.likeCurrent()
+        assertEquals(listOf("isLiked"), calls)
+        assertEquals(true, last?.liked)
+
+        player.liked = false
+        calls.clear()
+        radio.likeCurrent()
+        assertEquals(listOf("isLiked", "like", "isLiked"), calls)
+        assertEquals(true, last?.liked)
+    }
+
+    @Test
+    fun wrongTrackAfterJumpRereadsStationOnce() {
+        radio.start(playLast = false)
+        player.wrongAnswers += "spotify:track:moved"
+        radio.tune(0)
+        assertEquals(listOf(a), catalogCalls)
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(2, calls.count { it.startsWith("skipTo") })
+    }
+
+    @Test
+    fun wrongTrackTwiceMakesStationUnavailable() {
+        radio.start(playLast = false)
+        player.wrongAnswers += listOf("spotify:track:moved", "spotify:track:moved")
+        radio.tune(0)
+        assertEquals(listOf(a), catalogCalls)
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(false, last?.available?.get(0))
+        // It never stays playing the wrong song.
+        assertEquals("pause", calls.last { it == "pause" || it == "resume" })
+    }
+
+    @Test
+    fun unavailableStationIsSkippedByTune() {
+        radio.start(playLast = false)
+        radio.tune(2)
+        assertTrue(calls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun turnOffPausesAndKeepsLastStation() {
+        tuneKnown()
+        calls.clear()
+        radio.turnOff()
+        assertEquals(listOf("duck", "pause", "release"), calls)
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(a, store.lastStation())
+    }
+
+    @Test
+    fun stationsKeepAdvancingWhileOff() {
+        radio.start(playLast = false)
+        val before = timeline(1).at(clock)
+        clock += 30_000
+        assertFalse(before == timeline(1).at(clock))
+        assertNotNull(last)
+    }
+
+    @Test
+    fun spotifysDurationCorrectsTheSavedOneWhenTheSongArrives() {
+        radio.start(playLast = false)
+        val song = timeline(0).track(0)
+        player.realDurations[song.uri] = 150_000
+        timeline(0).set(Spot(0, 10_000), clock)
+        radio.tune(0)
+        assertEquals(150_000L, timeline(0).track(0).durationMs)
+        assertEquals(150_000L, store.durations()[song.uri])
+        assertEquals(Spot(0, 10_150), timeline(0).at(clock + 150))
+    }
+
+    // ---- found by the code review ----
+
+    @Test
+    fun spotifyResumingAfterAnOutsidePauseTunesTheStationAgain() {
+        tuneKnown()
+        val song = timeline(0).track(0).uri
+        player.emit(song, paused = true)
+        assertEquals(Mode.OFF, last?.mode)
+        calls.clear()
+        clock += 20_000
+        player.emit(song, paused = false)
+        assertTrue(calls.toString(), calls.any { it.startsWith("skipTo") })
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun anotherSongAfterAnOutsidePauseStaysOff() {
+        tuneKnown()
+        player.emit(timeline(0).track(0).uri, paused = true)
+        calls.clear()
+        player.emit("spotify:track:not-the-station", paused = false)
+        assertTrue(calls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun reconnectingWaitsForAFreshStateAndRespectsAPause() {
+        tuneKnown()
+        calls.clear()
+        player.fresh = player.at(timeline(0).track(0).uri, 12_000, paused = true)
+        radio.reconnected()
+        assertEquals(listOf("waitForFreshState"), calls)
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun reconnectingWhileStillInStepDoesNotTuneAgain() {
+        tuneKnown()
+        clock += 20_000
+        val here = timeline(0).at(clock)
+        calls.clear()
+        // The fresh state is 5 s old: its position must be carried forward before comparing.
+        player.fresh = player.at(timeline(0).track(here.index).uri, here.positionMs - 5_000, paused = false, atMs = clock - 5_000)
+        radio.reconnected()
+        assertEquals(listOf("waitForFreshState"), calls)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun noJumpsWhileTheLinkIsLost() {
+        tuneKnown()
+        radio.report(com.spyral.app.spotify.Problem.LOST)
+        calls.clear()
+        clock += timeline(0).msLeft(clock) - 100
+        radio.onTick()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun crossfadeMovesTheJumpEarlier() {
+        player.crossfade = 5_000
+        tuneKnown()
+        calls.clear()
+        clock += timeline(0).msLeft(clock) - 5_300
+        radio.onTick()
+        assertTrue(calls.toString(), calls.any { it.startsWith("skipTo") })
+    }
+
+    @Test
+    fun songThatLeftThePlaylistIsNeverJumpedTo() {
+        tuneKnown()
+        val leaving = timeline(0).track(0)
+        catalogOverride[a] = songs("a").filter { it.uri != leaving.uri }.mapIndexed { i, t -> CatalogItem(t.uri, t.name, t.artist) }
+        radio.refresh(force = true)
+        val tl = timeline(0)
+        val ghost = tl.tracks.indexOfFirst { it.uri == leaving.uri }
+        tl.set(Spot(ghost, 1_000), clock)
+        calls.clear()
+        radio.tune(0)
+        assertFalse(calls.toString(), calls.any { it == "waitForTrack ${leaving.uri}" })
+    }
+
+    @Test
+    fun aJumpRefusedOnAWorkingLinkMarksOnlyThatStation() {
+        radio.start(playLast = false)
+        player.skipWorks = false
+        radio.tune(0)
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(false, last?.available?.get(0))
+        assertFalse(last?.problem == com.spyral.app.spotify.Problem.LOST)
+    }
+
+    @Test
+    fun aJumpRefusedWithoutALinkSaysReconnecting() {
+        radio.start(playLast = false)
+        player.skipWorks = false
+        player.connected = false
+        radio.tune(0)
+        assertEquals(com.spyral.app.spotify.Problem.LOST, last?.problem)
+        assertEquals(true, last?.available?.get(0))
+    }
+
+    @Test
+    fun resumeThatNeverPlaysIsTriedTwiceThenTurnsOff() {
+        player.playingWorks = false
+        tuneKnown()
+        assertEquals(2, calls.count { it == "resume" })
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun spotifyIsNeverLeftTurnedDownAfterAnError() {
+        radio.start(playLast = false)
+        player.throwOnSkip = true
+        try {
+            radio.tune(0)
+        } catch (_: IllegalStateException) {
+        }
+        assertEquals(calls.count { it == "duck" }, calls.count { it == "release" })
+    }
+
+    @Test
+    fun aStationLeftWithoutSongsDoesNotStayTuning() {
+        radio.start(playLast = false)
+        player.wrongAnswers += "spotify:track:moved"
+        // Every song became unavailable in Spotify.
+        catalogOverride[a] = songs("a").map { CatalogItem(it.uri, it.name, it.artist, playable = false) }
+        radio.tune(0)
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(null, last?.current)
+    }
+
+    @Test
+    fun refreshReadsOneStationPerStep() {
+        radio.start(playLast = false)
+        val steps = ArrayDeque<() -> Unit>()
+        queue = steps
+        radio.refresh(force = true)
+        steps.removeFirst()()
+        while (catalogCalls.isEmpty() && steps.isNotEmpty()) steps.removeFirst()()
+        assertEquals(1, catalogCalls.size)
+        while (steps.isNotEmpty()) steps.removeFirst()()
+        assertEquals(3, catalogCalls.size)
+    }
+
+    @Test
+    fun theClockFollowsWhenTheNextSongReallyStarted() {
+        tuneKnown()
+        calls.clear()
+        releaseMs = 150
+        clock += timeline(0).msLeft(clock) - 300
+        radio.onTick()
+        // The song arrived before the 150 ms release wait: the clock counts from its arrival, not from later.
+        assertEquals(Spot(1, 150), timeline(0).at(clock))
+    }
+
+    @Test
+    fun tuningWithoutInternetSaysSoAndLeavesTheMusicAlone() {
+        radio.start(playLast = false)
+        online = false
+        radio.tune(0)
+        assertTrue(calls.toString(), calls.isEmpty())
+        assertEquals(com.spyral.app.spotify.Problem.OFFLINE, last?.problem)
+        assertEquals(true, last?.available?.get(0))
+    }
+
+    @Test
+    fun losingInternetDuringAJumpNeverTakesTheStationOff() {
+        radio.start(playLast = false)
+        player.goOfflineOnSkip = true
+        player.wrongAnswers += "spotify:track:saved-offline"
+        radio.tune(0)
+        assertTrue(catalogCalls.isEmpty())
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(com.spyral.app.spotify.Problem.OFFLINE, last?.problem)
+        assertEquals(true, last?.available?.get(0))
+    }
+
+    @Test
+    fun aWorkingTuneClearsTheNoInternetNotice() {
+        radio.start(playLast = false)
+        online = false
+        radio.tune(0)
+        online = true
+        radio.tune(0)
+        assertEquals(null, last?.problem)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+}

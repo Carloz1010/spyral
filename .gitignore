@@ -13,3 +13,12 @@ phase1/
 # Built files handed out as a release, not kept in the repository.
 *.zip
 *.exe
+# Android build files and local settings.
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+# Superpowers working notes.
+.superpowers/
