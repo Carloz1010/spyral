@@ -49,4 +49,22 @@ class ConnectingSnapshotTest {
     @Test
     fun withoutInternetItSaysSoFromTheStart() =
         assertEquals("Sin internet", Texts.insteadOfSong(connectingSnapshot(stations, online = false)))
+
+    @Test
+    fun onTheRightDraggingLeftIsInward() {
+        assertEquals(30f, inward(downX = 1000f, x = 970f, left = false), 0f)
+        assertEquals(-20f, inward(downX = 1000f, x = 1020f, left = false), 0f)
+    }
+
+    @Test
+    fun onTheLeftDraggingRightIsInward() {
+        assertEquals(30f, inward(downX = 10f, x = 40f, left = true), 0f)
+        assertEquals(-5f, inward(downX = 10f, x = 5f, left = true), 0f)
+    }
+
+    @Test
+    fun theMenuSlidesInFromItsOwnEdge() {
+        assertEquals(24f, slideFrom(24f, left = false), 0f)
+        assertEquals(-24f, slideFrom(24f, left = true), 0f)
+    }
 }

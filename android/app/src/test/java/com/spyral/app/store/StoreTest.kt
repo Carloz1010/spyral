@@ -2,6 +2,7 @@ package com.spyral.app.store
 
 import com.spyral.app.radio.Track
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,6 +32,27 @@ class StoreTest {
             """{"stations":[{"name":"Mía","uri":"spotify:playlist:abc"}]}""",
         )
         assertEquals(listOf(StationConfig("Mía", "spotify:playlist:abc")), store().stations())
+    }
+
+    @Test
+    fun savedStationsAreOwnAndResetGoesBackToTheOriginals() {
+        val s = store()
+        assertFalse(s.ownStations())
+        s.saveStations(listOf(StationConfig("Mía \"1\"", "spotify:playlist:abc")))
+        assertTrue(s.ownStations())
+        assertEquals(listOf(StationConfig("Mía \"1\"", "spotify:playlist:abc")), store().stations())
+        s.resetStations()
+        assertFalse(s.ownStations())
+        assertEquals(11, store().stations().size)
+    }
+
+    @Test
+    fun theBarSideIsSavedAndStartsOnTheRight() {
+        val s = store()
+        assertFalse(s.settings().barLeft)
+        s.saveSettings(s.settings().copy(barLeft = true, clientId = "x"))
+        assertTrue(store().settings().barLeft)
+        assertEquals("x", store().settings().clientId)
     }
 
     @Test

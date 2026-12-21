@@ -18,6 +18,10 @@ sealed interface Order {
     data class Refresh(val force: Boolean) : Order
     data object Like : Order
     data object Quit : Order
+    /** The editor saved new stations (already in stations.json). */
+    data object Stations : Order
+    /** Configuración moved the edge bar to the other side. */
+    data object BarSide : Order
 }
 
 /**
@@ -78,6 +82,8 @@ object RadioHub {
             is Order.Refresh -> intent.putExtra(RadioService.EXTRA_ORDER, "refresh").putExtra(RadioService.EXTRA_FORCE, order.force)
             Order.Like -> intent.putExtra(RadioService.EXTRA_ORDER, "like")
             Order.Quit -> intent.putExtra(RadioService.EXTRA_ORDER, "quit")
+            Order.Stations -> intent.putExtra(RadioService.EXTRA_ORDER, "stations")
+            Order.BarSide -> intent.putExtra(RadioService.EXTRA_ORDER, "barside")
         }
         ctx.startService(intent)
     }

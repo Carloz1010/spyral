@@ -38,3 +38,9 @@ fun connectingSnapshot(stations: List<StationConfig>, online: Boolean) = Snapsho
     liked = null,
     problem = if (online) Problem.LOST else Problem.OFFLINE,
 )
+
+/** How far a finger moved toward the middle of the screen from the bar's edge (negative = toward the edge). */
+fun inward(downX: Float, x: Float, left: Boolean): Float = if (left) x - downX else downX - x
+
+/** Where the menu starts its short slide: just outside its own edge. */
+fun slideFrom(distance: Float, left: Boolean): Float = if (left) -distance else distance

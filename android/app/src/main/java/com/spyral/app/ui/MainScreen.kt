@@ -42,6 +42,7 @@ interface ScreenActions {
     fun like()
     fun powerOn()
     fun openSettings()
+    fun openEditor()
 }
 
 /**
@@ -298,6 +299,14 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(PREVIEW_DP)
         addView(text(Brand.body(ctx, 600), 15f, Brand.WHITE).apply { text = "Estaciones" })
+        // «Editar» next to the title, as in the PC.
+        addView(text(Brand.body(ctx, 500), 14f, Brand.MUTED).apply {
+            text = "Editar"
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(44)
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener { actions.openEditor() }
+        })
         // What plays on a station while a finger rests on it: next to the title, never over the covers.
         preview = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL

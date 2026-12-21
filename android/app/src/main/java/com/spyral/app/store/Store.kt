@@ -11,7 +11,8 @@ data class StationConfig(val name: String, val uri: String)
 /** A station's songs as last read from Spotify. `checkedAtMs` is wall-clock time. */
 data class CachedStation(val tracks: List<Track>, val checkedAtMs: Long)
 
-data class Settings(val clientId: String = "", val liveTuning: Boolean = true)
+/** `barLeft`: the edge bar sits on the left edge instead of the right one. */
+data class Settings(val clientId: String = "", val liveTuning: Boolean = true, val barLeft: Boolean = false)
 
 /**
  * Spyral's files in the app's private folder (the phone's %APPDATA%\com.spyral.app).
@@ -23,6 +24,20 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
 
     fun stations(): List<StationConfig> =
         parseStations(read("stations.json")).ifEmpty { parseStations(bundledStations()) }
+
+    /** True when the person saved their own stations in the editor. */
+    fun ownStations(): Boolean = File(dir, "stations.json").isFile
+
+    fun saveStations(list: List<StationConfig>) {
+        val array = JsonArray()
+        list.forEach { s -> array.add(JsonObject().apply { addProperty("name", s.name); addProperty("uri", s.uri) }) }
+        write("stations.json", JsonObject().apply { add("stations", array) }.toString())
+    }
+
+    /** «Volver a las originales»: the bundled stations come back. */
+    fun resetStations() {
+        File(dir, "stations.json").delete()
+    }
 
     fun cache(): Map<String, CachedStation> = parse("playlists.json") { root ->
         root.asJsonObject.entrySet().associate { (uri, value) ->
@@ -73,6 +88,7 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
         Settings(
             clientId = o.get("clientId")?.takeIf { it.isJsonPrimitive }?.asString ?: "",
             liveTuning = o.get("liveTuning")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true,
+            barLeft = o.get("barLeft")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
         )
     } ?: Settings()
 
@@ -80,6 +96,7 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
         write("settings.json", JsonObject().apply {
             addProperty("clientId", settings.clientId)
             addProperty("liveTuning", settings.liveTuning)
+            addProperty("barLeft", settings.barLeft)
         }.toString())
     }
 

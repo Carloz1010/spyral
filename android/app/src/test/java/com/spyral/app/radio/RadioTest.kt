@@ -6,6 +6,7 @@ import com.spyral.app.spotify.PlayState
 import com.spyral.app.spotify.Player
 import com.spyral.app.spotify.WebApi
 import com.spyral.app.store.CachedStation
+import com.spyral.app.store.StationConfig
 import com.spyral.app.store.Store
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -516,6 +517,46 @@ class RadioTest {
         assertEquals(false, last?.available?.get(0))
         assertEquals(true, last?.available?.get(1))
         assertFalse(last?.problem == com.spyral.app.spotify.Problem.LOST)
+    }
+
+    @Test
+    fun newStationsKeepTheSoundingStationPlaying() {
+        tuneKnown(station = 1)
+        calls.clear()
+        radio.useStations(listOf(StationConfig("B", b), StationConfig("A", a)))
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(0, last?.current)
+        assertEquals(listOf(b, a), last?.stations?.map { it.uri })
+        assertFalse(calls.toString(), calls.any { it.startsWith("play ") || it == "pause" })
+    }
+
+    @Test
+    fun newStationsWithoutTheSoundingOneTurnTheRadioOffLowered() {
+        tuneKnown(station = 0)
+        calls.clear()
+        radio.useStations(listOf(StationConfig("B", b)))
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(null, last?.current)
+        assertEquals(listOf("duck", "pause", "release"), calls.take(3))
+    }
+
+    @Test
+    fun aShorterListWithoutTheSoundingStationNeverUsesItsOldNumber() {
+        // Review: station 2 playing, the new list has one new station; the old number pointed past its end.
+        tuneKnown(station = 1)
+        radio.useStations(listOf(StationConfig("D", "spotify:playlist:d")))
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(null, last?.current)
+        assertEquals(listOf("spotify:playlist:d"), last?.stations?.map { it.uri })
+    }
+
+    @Test
+    fun aNewStationIsReadFromSpotifyAndCanPlay() {
+        radio.start(playLast = false)
+        val d = "spotify:playlist:d"
+        radio.useStations(listOf(StationConfig("A", a), StationConfig("D", d)))
+        assertTrue(catalogCalls.toString(), d in catalogCalls)
+        assertEquals(listOf(true, true), last?.available)
     }
 
     @Test

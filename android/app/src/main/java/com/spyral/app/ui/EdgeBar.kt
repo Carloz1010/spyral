@@ -57,6 +57,9 @@ class EdgeBar(
     private val ease = PathInterpolator(0.22f, 0.8f, 0.3f, 1f)
 
     private var handle: View? = null
+
+    /** The side chosen in Configuración, read each time the bar is shown. */
+    private var onLeft = false
     private var handleLp: WindowManager.LayoutParams? = null
     private var menu: Menu? = null
     private var last: Snapshot? = null
@@ -74,6 +77,7 @@ class EdgeBar(
 
     fun show() {
         if (handle != null) return
+        onLeft = store.settings().barLeft
         val line = View(ctx).apply {
             background = GradientDrawable().apply {
                 setColor(0xB3FF3B5C.toInt())
@@ -82,7 +86,7 @@ class EdgeBar(
         }
         // The window is 22 dp wide so it is easy to grab; the visible line is 5 dp at the very edge.
         val box = LinearLayout(ctx).apply {
-            gravity = Gravity.END
+            gravity = if (onLeft) Gravity.START else Gravity.END
             addView(line, LinearLayout.LayoutParams(dp(5), dp(HANDLE_DP)))
         }
         val lp = overlayParams(dp(22), dp(HANDLE_DP), WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN).apply {
@@ -101,7 +105,7 @@ class EdgeBar(
                     gesture = 0
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = downX - e.rawX
+                    val dx = inward(downX, e.rawX, onLeft)
                     val dy = e.rawY - downY
                     if (gesture == 0 && dx > dp(18) && dx > abs(dy)) {
                         gesture = 2
@@ -192,7 +196,7 @@ class EdgeBar(
         menu = m
         if (animationsOn()) {
             m.root.alpha = 0f
-            m.root.translationX = dp(SLIDE_DP).toFloat()
+            m.root.translationX = slideFrom(dp(SLIDE_DP).toFloat(), onLeft)
             m.root.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(ease).withLayer().start()
         }
         restartHide()
@@ -211,7 +215,7 @@ class EdgeBar(
         if (animate && animationsOn()) {
             // A fade with a short slide: sliding the whole width was cut by the window's own edge and flickered.
             m.root.animate().cancel()
-            m.root.animate().alpha(0f).translationX(dp(SLIDE_DP).toFloat()).setDuration(200)
+            m.root.animate().alpha(0f).translationX(slideFrom(dp(SLIDE_DP).toFloat(), onLeft)).setDuration(200)
                 .setInterpolator(android.view.animation.AccelerateInterpolator()).withLayer().withEndAction { remove() }.start()
         } else {
             remove()
@@ -551,7 +555,7 @@ class EdgeBar(
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or extraFlags,
         PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.END }
+    ).apply { gravity = Gravity.TOP or if (onLeft) Gravity.START else Gravity.END }
 
     /** Android's "remove animations" (animator scale 0) turns every movement off, like Windows' "reduce motion". */
     private fun animationsOn() = ValueAnimator.areAnimatorsEnabled()

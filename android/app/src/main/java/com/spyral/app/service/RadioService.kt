@@ -165,6 +165,16 @@ class RadioService : Service() {
             "off" -> radio.turnOff()
             "refresh" -> radio.refresh(intent.getBooleanExtra(EXTRA_FORCE, false))
             "like" -> radio.likeCurrent()
+            "stations" -> {
+                radio.useStations(store.stations())
+                // A new station's cover is asked now, not at the next minute's check.
+                main.removeCallbacks(coversTick)
+                main.post(coversTick)
+            }
+            "barside" -> if (Settings.canDrawOverlays(this)) {
+                bar.hide()
+                bar.show()
+            }
         }
         return START_STICKY
     }

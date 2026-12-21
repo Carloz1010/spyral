@@ -45,7 +45,7 @@ class Radio(
 ) {
     var onSnapshot: ((Snapshot) -> Unit)? = null
 
-    private val stations = store.stations()
+    private var stations = store.stations()
     private val timelines = mutableMapOf<String, Timeline>()
     private val sourceTracks = mutableMapOf<String, List<Track>>()
     private val unavailable = mutableSetOf<String>()
@@ -81,6 +81,32 @@ class Radio(
     }
 
     fun tune(station: Int) = run { tuneNow(station) }
+
+    /**
+     * The editor saved a new list. Stations that stay keep their clocks and the one sounding keeps
+     * playing (only its place changes); if it was removed, Spotify is lowered and paused. New ones are read.
+     */
+    fun useStations(list: List<StationConfig>) = run {
+        if (list.isEmpty()) return@run
+        val sounding = current?.let { stations.getOrNull(it)?.uri }
+        val paused = pausedStation?.let { stations.getOrNull(it)?.uri }
+        stations = list
+        // The numbers first: rebuild() reads `current`, and an old number may point past the new list's end.
+        pausedStation = paused?.let { u -> list.indexOfFirst { it.uri == u }.takeIf { it >= 0 } }
+        current = sounding?.let { u -> list.indexOfFirst { it.uri == u }.takeIf { it >= 0 } }
+        if (sounding != null && current == null) {
+            if (mode == Mode.PLAYING) ducked { player.pause() }
+            mode = Mode.OFF
+            lostWhilePlaying = false
+        }
+        val kept = list.mapTo(HashSet()) { it.uri }
+        timelines.keys.retainAll(kept)
+        sourceTracks.keys.retainAll(kept)
+        unavailable.retainAll(kept)
+        list.forEach { rebuild(it.uri) }
+        publish()
+        refresh(force = false)
+    }
 
     /** What the station's clock says is playing now, for the screen's preview; null when it has no songs. Asks Spotify nothing. */
     fun nowOn(station: Int, done: (Track?) -> Unit) = run {
