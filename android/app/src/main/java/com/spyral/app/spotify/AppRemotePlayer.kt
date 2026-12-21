@@ -151,5 +151,6 @@ class AppRemotePlayer : Player {
     override fun like(uri: String): Boolean = call { it.userApi.addToLibrary(uri) } != null
 
     /** A song's cover, small (the bar shows it at 44 dp). Waits for Spotify: call it off the main thread. */
-    fun songImage(imageId: String): Bitmap? = call { it.imagesApi.getImage(ImageUri(imageId), Image.Dimension.THUMBNAIL) }
+    /** A song cover at MEDIUM size: THUMBNAIL looked blurry both in the edge bar and on the screen. */
+    fun songImage(imageId: String): Bitmap? = call { it.imagesApi.getImage(ImageUri(imageId), Image.Dimension.MEDIUM) }
 }

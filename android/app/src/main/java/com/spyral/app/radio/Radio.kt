@@ -49,6 +49,9 @@ class Radio(
     private val timelines = mutableMapOf<String, Timeline>()
     private val sourceTracks = mutableMapOf<String, List<Track>>()
     private val unavailable = mutableSetOf<String>()
+    /** Spotify played a song on this link, so it is awake: from then on a refused song is the station's fault. */
+    private var spotifyReady = false
+
     /** The link dropped while music played (Spotify closed or killed): the station comes back after reconnecting. */
     private var lostWhilePlaying = false
 
@@ -78,6 +81,12 @@ class Radio(
     }
 
     fun tune(station: Int) = run { tuneNow(station) }
+
+    /** What the station's clock says is playing now, for the screen's preview; null when it has no songs. Asks Spotify nothing. */
+    fun nowOn(station: Int, done: (Track?) -> Unit) = run {
+        val tl = timeline(station)?.takeIf { isAvailable(station) }
+        done(tl?.let { it.track(it.at(now()).index) })
+    }
 
     fun turnOff() = run {
         pausedStation = null
@@ -169,6 +178,7 @@ class Radio(
     /** The service tells the radio about connection problems (or null when they are over). */
     fun report(problem: Problem?) = run {
         if (problem == Problem.LOST && mode == Mode.PLAYING) lostWhilePlaying = true
+        if (problem == Problem.LOST) spotifyReady = false
         this.problem = problem
         publish()
     }
@@ -249,7 +259,8 @@ class Radio(
             val near = tl.msLeft(now()) < NEAR_END_MS + crossfadeMs
             val chosen = playable(uri, tl, if (near) tl.indexAfter(start.index) else start.index)
             val track = tl.track(chosen)
-            if (!player.playTrack(track.uri)) return fail(uri)
+            // A Spotify that just woke up refuses songs for a few seconds: that is not the station's fault.
+            if (!player.playTrack(track.uri)) return fail(uri.takeIf { spotifyReady })
             val arrived = player.waitForTrack(track.uri, 5_000) ?: return fail(null)
             if (arrived.trackUri != track.uri) {
                 // Spotify's playlist order changed since it was saved: read it again, once.
@@ -276,6 +287,7 @@ class Radio(
             if (here.index != chosen) tl.set(Spot(chosen, 0), resumedAt)
             soundingIndex = chosen
             store.saveLastStation(uri)
+            spotifyReady = true
             mode = Mode.PLAYING
             if (problem == Problem.LOST || problem == Problem.OFFLINE) problem = null
             liked = player.isLiked(track.uri)
@@ -303,7 +315,8 @@ class Radio(
                 ducker.duck()
                 ducked = true
             }
-            if (!player.playTrack(track.uri)) return fail(uri)
+            // A Spotify that just woke up refuses songs for a few seconds: that is not the station's fault.
+            if (!player.playTrack(track.uri)) return fail(uri.takeIf { spotifyReady })
             val arrived = player.waitForTrack(track.uri, 5_000)
             if (arrived?.trackUri != track.uri) {
                 // The full sequence finds the right song (staying low if it already is).

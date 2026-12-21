@@ -48,6 +48,22 @@ class StoreTest {
     }
 
     @Test
+    fun aSongKeepsItsCoverIdAcrossSaves() {
+        val track = Track("spotify:track:1", "Uno", "Alguien", 200_000, 0, imageId = "spotify:image:ab12")
+        store().saveCache(mapOf("spotify:playlist:p" to CachedStation(listOf(track), 42)))
+        assertEquals("spotify:image:ab12", store().cache()["spotify:playlist:p"]?.tracks?.single()?.imageId)
+    }
+
+    @Test
+    fun oldSavedSongsWithoutCoverStillLoad() {
+        val track = Track("spotify:track:1", "Uno", "Alguien", 200_000, 0)
+        store().saveCache(mapOf("spotify:playlist:p" to CachedStation(listOf(track), 42)))
+        val got = store().cache()["spotify:playlist:p"]?.tracks?.single()
+        assertEquals(track, got)
+        assertEquals(null, got?.imageId)
+    }
+
+    @Test
     fun everythingRoundTrips() {
         val s = store()
         val track = Track("spotify:track:1", "Uno", "Alguien", 200_000, 3, estimated = true)

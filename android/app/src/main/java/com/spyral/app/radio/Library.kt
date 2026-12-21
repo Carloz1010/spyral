@@ -8,7 +8,14 @@ import com.spyral.app.store.Store
 
 /** One entry of a playlist as Spotify's catalog lists it (no duration). */
 /** `playable` is false for songs Spotify greys out (not available here); they keep their place in the order. */
-data class CatalogItem(val uri: String, val title: String, val subtitle: String, val playable: Boolean = true)
+/** One entry of a playlist as Spotify lists it; `imageId` is the song cover's id for App Remote's ImagesApi. */
+data class CatalogItem(
+    val uri: String,
+    val title: String,
+    val subtitle: String,
+    val playable: Boolean = true,
+    val imageId: String? = null,
+)
 
 /** Lists a playlist in Spotify's own order. Null means it could not be read (private, deleted, offline). */
 fun interface Catalog {
@@ -58,7 +65,7 @@ class Library(
             }
             val tracks = songs.map { (index, item) ->
                 val known = durations[item.uri]
-                Track(item.uri, item.title, item.subtitle, known ?: ESTIMATED_MS, index, estimated = known == null)
+                Track(item.uri, item.title, item.subtitle, known ?: ESTIMATED_MS, index, estimated = known == null, imageId = item.imageId)
             }
             // A station with guessed durations is read again in 6 hours (not a day) to ask for the real ones.
             val checked = if (tracks.any { it.estimated }) now - DAY_MS + RETRY_ESTIMATED_MS else now

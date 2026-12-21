@@ -1,5 +1,14 @@
 package com.spyral.app.ui
 
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.PathParser
+
 /** A station's own picture when Spotify has none: a colored square with a 24 x 24 icon drawn as a 2-unit line. */
 data class StationLook(val background: Int, val ink: Int, val iconPath: String)
 
@@ -12,3 +21,48 @@ private val stationLooks = listOf(
 )
 
 fun lookFor(index: Int): StationLook = stationLooks[Math.floorMod(index, stationLooks.size)]
+
+/** A station's own picture, drawn: its look's color with the icon in the middle. */
+class LookDrawable(look: StationLook) : Drawable() {
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.background }
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = look.ink
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val icon: Path? = try {
+        PathParser.createPathFromPathData(look.iconPath)
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        canvas.drawRect(b, bg)
+        val path = icon ?: return
+        // The icon is half the square, centered, like the PC tile.
+        val side = b.width() / 2f
+        val scale = side / 24f
+        val m = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(b.left + (b.width() - side) / 2f, b.top + (b.height() - side) / 2f)
+        }
+        val p = Path(path).apply { transform(m) }
+        ink.strokeWidth = 2f * scale
+        canvas.drawPath(p, ink)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        bg.alpha = alpha
+        ink.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        bg.colorFilter = colorFilter
+        ink.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.OPAQUE
+}

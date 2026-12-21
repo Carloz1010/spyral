@@ -11,6 +11,8 @@ data class Track(
     val playlistIndex: Int,
     /** True while the duration is Spyral's guess (Spotify did not say yet). */
     val estimated: Boolean = false,
+    /** The song cover's id for App Remote's ImagesApi; null in stations saved before phase 3. */
+    val imageId: String? = null,
 )
 
 /** A place inside a station: which song (in the station's own shuffled order) and how far into it. */

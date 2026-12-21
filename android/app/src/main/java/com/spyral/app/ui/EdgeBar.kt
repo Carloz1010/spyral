@@ -4,12 +4,6 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -29,14 +23,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.PathParser
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.isVisible
 import com.spyral.app.R
 import com.spyral.app.radio.Mode
 import com.spyral.app.radio.Snapshot
 import com.spyral.app.store.Store
-import java.io.File
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -57,7 +49,7 @@ interface BarActions {
 class EdgeBar(
     private val ctx: Context,
     private val store: Store,
-    private val covers: CoverStore,
+    private val pictures: StationPictures<Bitmap>,
     private val actions: BarActions,
 ) {
     private val wm = ctx.getSystemService(WindowManager::class.java)
@@ -74,7 +66,6 @@ class EdgeBar(
     private val asking = mutableSetOf<String>()
 
     /** Station pictures read from the phone, kept with the file's date so each is decoded once. */
-    private val stationPictures = mutableMapOf<String, Pair<Long, Bitmap?>>()
 
     private val hideMenu = Runnable { closeMenu() }
 
@@ -160,7 +151,6 @@ class EdgeBar(
     }
 
     fun coversChanged() {
-        stationPictures.clear()
         menu?.let { m -> last?.let { m.drawReel(it, animateFrom = null) } }
     }
 
@@ -553,25 +543,7 @@ class EdgeBar(
         return if (forward <= n / 2) forward else forward - n
     }
 
-    private fun stationBitmap(uri: String): Bitmap? {
-        val f: File = covers.file(uri) ?: return null
-        val date = f.lastModified()
-        stationPictures[uri]?.let { (d, b) -> if (d == date) return b }
-        val bmp = decode(f, dp(BIG_DP))
-        stationPictures[uri] = date to bmp
-        return bmp
-    }
-
-    /** Reads a picture no bigger than needed (a 640 px cover shown at 72 dp). */
-    private fun decode(f: File, target: Int): Bitmap? = try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(f.path, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) sample *= 2
-        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
-    } catch (_: RuntimeException) {
-        null
-    }
+    private fun stationBitmap(uri: String): Bitmap? = pictures.get(uri)
 
     private fun overlayParams(w: Int, h: Int, extraFlags: Int) = WindowManager.LayoutParams(
         w,
@@ -602,50 +574,6 @@ class EdgeBar(
         false
     }
 
-    /** A station's own picture when Spotify has none: colored square, icon drawn with a 2-unit line. */
-    private class LookDrawable(look: StationLook) : Drawable() {
-        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.background }
-        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = look.ink
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        private val icon: Path? = try {
-            PathParser.createPathFromPathData(look.iconPath)
-        } catch (_: RuntimeException) {
-            null
-        }
-
-        override fun draw(canvas: Canvas) {
-            val b = bounds
-            canvas.drawRect(b, bg)
-            val path = icon ?: return
-            // The icon is half the square, centered, like the PC tile.
-            val side = b.width() / 2f
-            val scale = side / 24f
-            val m = Matrix().apply {
-                setScale(scale, scale)
-                postTranslate(b.left + (b.width() - side) / 2f, b.top + (b.height() - side) / 2f)
-            }
-            val p = Path(path).apply { transform(m) }
-            ink.strokeWidth = 2f * scale
-            canvas.drawPath(p, ink)
-        }
-
-        override fun setAlpha(alpha: Int) {
-            bg.alpha = alpha
-            ink.alpha = alpha
-        }
-
-        override fun setColorFilter(colorFilter: ColorFilter?) {
-            bg.colorFilter = colorFilter
-            ink.colorFilter = colorFilter
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity() = PixelFormat.OPAQUE
-    }
 
     private companion object {
         const val HANDLE_DP = 64

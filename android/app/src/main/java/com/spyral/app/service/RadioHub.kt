@@ -1,12 +1,14 @@
 package com.spyral.app.service
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.spyral.app.radio.Snapshot
+import com.spyral.app.radio.Track
 import java.util.concurrent.CopyOnWriteArraySet
 
 /** What a screen can ask the radio to do. */
@@ -22,6 +24,18 @@ sealed interface Order {
  * Meeting point between screens and the background service: the Spotify pass (kept only in memory,
  * never written or logged), the latest snapshot, and the orders.
  */
+/** What Spyral's screen asks the running service for: things only the service can reach. Main thread. */
+interface ScreenLink {
+    /** A song cover from Spotify; `done` runs on the main thread, with null if Spotify could not give it. */
+    fun songImage(imageId: String, done: (Bitmap?) -> Unit)
+
+    /** What the station's clock says plays now; `done` runs on the main thread. */
+    fun nowOn(station: Int, done: (Track?) -> Unit)
+
+    /** The station's cover saved on the phone, or null while there is none. */
+    fun stationPicture(uri: String): Bitmap?
+}
+
 object RadioHub {
     /** The Web API pass from Spotify's sign-in. It lasts about an hour. */
     @Volatile var token: String? = null
@@ -34,6 +48,13 @@ object RadioHub {
 
     @Volatile var running = false
         internal set
+
+    /** Set by the running service, null when it is not running. */
+    @Volatile var link: ScreenLink? = null
+        internal set
+
+    /** Called on the main thread when station covers changed on the phone. */
+    val coverListeners: MutableSet<() -> Unit> = CopyOnWriteArraySet()
 
     /** Called on the main thread with every new snapshot. */
     val listeners: MutableSet<(Snapshot) -> Unit> = CopyOnWriteArraySet()
@@ -64,6 +85,11 @@ object RadioHub {
     /** Lets the service check again whether it may show the edge bar (after the permission screen). */
     fun poke(ctx: Context) {
         if (running) ctx.startService(Intent(ctx, RadioService::class.java))
+    }
+
+    /** The service closed («Salir»): an old snapshot must not be shown as if the radio were still on. */
+    internal fun forget() {
+        snapshot = null
     }
 
     internal fun publish(s: Snapshot) {

@@ -40,7 +40,7 @@ object Texts {
     }
 
     /** A problem worth telling while music plays; Spotify asking to wait does not stop anything. */
-    private fun notice(s: Snapshot): String? = s.problem?.takeIf { it != Problem.RATE_LIMITED }?.let { problem(it) }
+    fun notice(s: Snapshot): String? = s.problem?.takeIf { it != Problem.RATE_LIMITED }?.let { problem(it) }
 
     /** «Actualizar» compares 11 stations in about 20 s: the button says it is working meanwhile. */
     fun refreshLabel(s: Snapshot): String = if (s.refreshing) "Actualizando…" else "Actualizar"

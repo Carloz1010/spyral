@@ -107,6 +107,13 @@ class LibraryTest {
     }
 
     @Test
+    fun aSongKeepsTheCoverSpotifyListed() {
+        catalogs = mapOf(a.uri to listOf(CatalogItem("spotify:track:1", "Song 1", "Artist 1", imageId = "spotify:image:x")))
+        library().refresh(listOf(a), "tok", force = false)
+        assertEquals("spotify:image:x", library().cached(a.uri).single().imageId)
+    }
+
+    @Test
     fun playlistIndexFollowsCatalogOrder() {
         catalogs = mapOf(a.uri to listOf(CatalogItem("spotify:episode:e", "Ep", "Show"), item("1"), item("2")))
         library().refresh(listOf(a), "tok", force = false)

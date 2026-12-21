@@ -102,6 +102,7 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
             o.get("durationMs").asLong,
             o.get("playlistIndex").asInt,
             o.get("estimated")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
+            o.get("imageId")?.takeIf { it.isJsonPrimitive }?.asString,
         )
     }
 
@@ -112,6 +113,7 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
         addProperty("durationMs", t.durationMs)
         addProperty("playlistIndex", t.playlistIndex)
         if (t.estimated) addProperty("estimated", true)
+        t.imageId?.let { addProperty("imageId", it) }
     }
 
     private fun <T> parse(name: String, block: (com.google.gson.JsonElement) -> T): T? = try {

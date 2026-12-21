@@ -333,6 +333,29 @@ class RadioTest {
     }
 
     @Test
+    fun nowOnSaysWhatTheStationsClockIsPlaying() {
+        radio.start(playLast = false)
+        timeline(1).set(Spot(2, 30_000), clock)
+        calls.clear()
+        var got: com.spyral.app.radio.Track? = null
+        radio.nowOn(1) { got = it }
+        assertEquals(timeline(1).track(timeline(1).at(clock).index).uri, got?.uri)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun nowOnAnUnavailableStationIsNull() {
+        radio.start(playLast = false)
+        calls.clear()
+        var answered = false
+        var got: com.spyral.app.radio.Track? = Track("x", "x", "x", 1, 0)
+        radio.nowOn(2) { answered = true; got = it }
+        assertTrue(answered)
+        assertEquals(null, got)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
     fun turnOffPausesAndKeepsLastStation() {
         tuneKnown()
         calls.clear()
@@ -485,12 +508,38 @@ class RadioTest {
 
     @Test
     fun aJumpRefusedOnAWorkingLinkMarksOnlyThatStation() {
-        radio.start(playLast = false)
+        // Spotify already played a song on this link, so it is ready: a refusal is the station's fault.
+        tuneKnown(station = 1)
         player.skipWorks = false
         radio.tune(0)
         assertEquals(Mode.OFF, last?.mode)
         assertEquals(false, last?.available?.get(0))
+        assertEquals(true, last?.available?.get(1))
         assertFalse(last?.problem == com.spyral.app.spotify.Problem.LOST)
+    }
+
+    @Test
+    fun aSpotifyThatJustWokeUpRefusingTheFirstSongBlamesNoStation() {
+        // Seen on the phone (2026-12-21): Spotify, just opened, refused the first two songs.
+        radio.start(playLast = false)
+        player.skipWorks = false
+        radio.tune(1)
+        radio.tune(0)
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(listOf(true, true), last?.available?.take(2))
+        player.skipWorks = true
+        radio.tune(1)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun afterTheLinkIsLostSpotifyMustProveItIsReadyAgain() {
+        // Spotify was closed while station 1 played; when it comes back it is just waking up and refuses the song.
+        tuneKnown(station = 1)
+        radio.report(com.spyral.app.spotify.Problem.LOST)
+        player.skipWorks = false
+        radio.reconnected()
+        assertEquals(true, last?.available?.get(1))
     }
 
     @Test

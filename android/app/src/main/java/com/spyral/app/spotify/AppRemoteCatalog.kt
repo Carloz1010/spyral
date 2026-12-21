@@ -19,7 +19,7 @@ class AppRemoteCatalog(private val remote: () -> SpotifyAppRemote?) : Catalog {
             } catch (_: RuntimeException) {
                 null
             } ?: return null
-            page.items.forEach { got += CatalogItem(it.uri ?: "", it.title ?: "", it.subtitle ?: "", it.playable) }
+            page.items.forEach { got += CatalogItem(it.uri ?: "", it.title ?: "", it.subtitle ?: "", it.playable, it.imageUri?.raw) }
             if (page.items.isEmpty() || got.size >= page.total) break
         }
         return got

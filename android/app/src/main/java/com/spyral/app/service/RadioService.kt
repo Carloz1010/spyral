@@ -27,6 +27,7 @@ import com.spyral.app.radio.Library
 import com.spyral.app.radio.Mode
 import com.spyral.app.radio.Radio
 import com.spyral.app.radio.Snapshot
+import com.spyral.app.radio.Track
 import com.spyral.app.spotify.AppRemoteCatalog
 import com.spyral.app.spotify.AppRemotePlayer
 import com.spyral.app.spotify.Connector
@@ -36,6 +37,8 @@ import com.spyral.app.spotify.httpGet
 import com.spyral.app.store.Store
 import com.spyral.app.ui.BarActions
 import com.spyral.app.ui.CoverStore
+import com.spyral.app.ui.StationPictures
+import com.spyral.app.ui.decodeSampled
 import com.spyral.app.ui.EdgeBar
 import com.spyral.app.ui.connectingSnapshot
 import com.spyral.app.ui.httpBytes
@@ -60,6 +63,9 @@ class RadioService : Service() {
 
         /** Station pictures: the store itself decides which are due (daily, or every minute without one). */
         private const val COVERS_MS = 60_000L
+
+        /** Station covers are read at this size: the largest place they are shown (screen grid, bar reel). */
+        private const val PICTURE_DP = 96
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -68,6 +74,7 @@ class RadioService : Service() {
     /** Pictures (station covers and song covers) wait for the network here, never in the radio's line. */
     private val pictures = Executors.newSingleThreadExecutor()
     private lateinit var covers: CoverStore
+    private lateinit var stationPictures: StationPictures<Bitmap>
     private lateinit var bar: EdgeBar
     private val barListener: (Snapshot) -> Unit = { bar.update(it) }
     private val player = AppRemotePlayer()
@@ -94,7 +101,14 @@ class RadioService : Service() {
             val uris = (RadioHub.snapshot?.stations ?: store.stations()).map { it.uri }
             onPictures {
                 val changed = covers.refresh(uris)
-                if (changed.isNotEmpty()) main.post { if (!destroyed) bar.coversChanged() }
+                if (changed.isNotEmpty()) {
+                    main.post {
+                        if (destroyed) return@post
+                        stationPictures.clear()
+                        bar.coversChanged()
+                        RadioHub.coverListeners.forEach { it() }
+                    }
+                }
             }
             main.postDelayed(this, COVERS_MS)
         }
@@ -120,7 +134,11 @@ class RadioService : Service() {
         )
         radio.onSnapshot = { RadioHub.publish(it) }
         covers = CoverStore(filesDir, { httpGet(it, null) }, ::httpBytes, System::currentTimeMillis)
-        bar = EdgeBar(this, store, covers, barActions())
+        stationPictures = StationPictures(covers::file, { decodeSampled(it, (PICTURE_DP * resources.displayMetrics.density).toInt()) })
+        bar = EdgeBar(this, store, stationPictures, barActions())
+        RadioHub.link = screenLink()
+        // A screen already open drew drawn looks while there was no service: it can show the real covers now.
+        main.post { if (!destroyed) RadioHub.coverListeners.forEach { it() } }
         RadioHub.listeners += barListener
         bar.update(RadioHub.snapshot ?: connectingSnapshot(store.stations(), hasInternet()))
         RadioHub.running = true
@@ -154,6 +172,8 @@ class RadioService : Service() {
     override fun onDestroy() {
         destroyed = true
         RadioHub.running = false
+        RadioHub.link = null
+        RadioHub.forget()
         RadioHub.listeners -= barListener
         bar.hide()
         main.removeCallbacksAndMessages(null)
@@ -184,6 +204,15 @@ class RadioService : Service() {
                 main.post { if (!destroyed) done(bmp) }
             }
         }
+    }
+
+    private fun screenLink() = object : ScreenLink {
+        override fun songImage(imageId: String, done: (Bitmap?) -> Unit) = barActions().songImage(imageId, done)
+
+        override fun nowOn(station: Int, done: (Track?) -> Unit) =
+            radio.nowOn(station) { t -> main.post { if (!destroyed) done(t) } }
+
+        override fun stationPicture(uri: String): Bitmap? = stationPictures.get(uri)
     }
 
     private fun onPictures(block: () -> Unit) {

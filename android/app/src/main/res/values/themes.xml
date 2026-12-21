@@ -1,3 +1,7 @@
 <resources>
-    <style name="Theme.Spyral" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <!-- Spyral is always dark, like the PC window: graphite #16161A behind everything. -->
+    <style name="Theme.Spyral" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/graphite</item>
+        <item name="colorAccent">@color/red</item>
+    </style>
 </resources>

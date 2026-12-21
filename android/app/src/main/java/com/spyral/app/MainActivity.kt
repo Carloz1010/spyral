@@ -3,27 +3,26 @@ package com.spyral.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
-import android.text.InputType
 import android.util.Log
 import android.view.View
-import android.widget.Button
-import android.widget.CompoundButton
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.Switch
-import android.widget.TextView
+import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
-import com.spyral.app.radio.Mode
 import com.spyral.app.radio.Snapshot
 import com.spyral.app.service.Order
 import com.spyral.app.service.RadioHub
@@ -31,19 +30,26 @@ import com.spyral.app.spotify.Connector
 import com.spyral.app.spotify.Problem
 import com.spyral.app.spotify.REDIRECT_URI
 import com.spyral.app.store.Store
+import com.spyral.app.ui.Brand
+import com.spyral.app.ui.Estela
+import com.spyral.app.ui.MainScreen
+import com.spyral.app.ui.ScreenActions
+import com.spyral.app.ui.SettingsActions
+import com.spyral.app.ui.TestSettings
 import com.spyral.app.ui.Texts
 
-/** Phase 1 test screen: Client ID, Spotify permission, one button per station and the radio's state. */
+/** Spyral's screen: the radio («Estela»), and the settings view behind the gear. */
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
-    private lateinit var clientId: EditText
-    private lateinit var status: TextView
-    private lateinit var stationList: LinearLayout
-    private lateinit var likeButton: Button
-    private lateinit var overlayButton: Button
-    private lateinit var refreshButton: Button
-    private var permissionAsked = false
-    private val listener: (Snapshot) -> Unit = { show(it) }
+    private lateinit var host: FrameLayout
+    private lateinit var screen: MainScreen
+    private lateinit var settings: TestSettings
+    private val listener: (Snapshot) -> Unit = { screen.show(it) }
+    private val coversListener: () -> Unit = { screen.coversChanged() }
+
+    private val leaveSettings = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = showRadio()
+    }
 
     private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val res = AuthorizationClient.getResponse(result.resultCode, result.data)
@@ -53,137 +59,119 @@ class MainActivity : ComponentActivity() {
             if (RadioHub.running) RadioHub.send(this, Order.Refresh(force = false)) else RadioHub.start(this, playLast = true)
         } else {
             Log.i("Spyral", "Spotify sign-in answered ${res.type}: ${res.error}")
-            status.text = Texts.problem(Connector.signInProblem(res.error))
+            say(Texts.problem(Connector.signInProblem(res.error)))
             // Without the Web API pass the radio still plays the saved stations.
             RadioHub.start(this, playLast = true)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Graphite under the status and navigation bars too, with light icons on it, on every Android version.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         store = Store(filesDir) { assets.open("stations.json").bufferedReader().use { it.readText() } }
-        setContentView(layout())
+        screen = MainScreen(this, screenActions())
+        settings = TestSettings(this, store, settingsActions())
+        host = FrameLayout(this).apply { setBackgroundColor(Brand.GRAPHITE) }
+        // Android draws Spyral under the status and navigation bars: keep the content clear of them.
+        ViewCompat.setOnApplyWindowInsetsListener(host) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        setContentView(host)
+        onBackPressedDispatcher.addCallback(this, leaveSettings)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        if (store.settings().clientId.isNotBlank()) askSpotify()
+        // Without a Client ID there is nothing to play yet: start where it is typed.
+        if (store.settings().clientId.isBlank()) showSettings() else showRadio()
+        // Only on a real start: turning the phone builds the screen again and must not ask Spotify again.
+        if (savedInstanceState == null && store.settings().clientId.isNotBlank()) askSpotify()
     }
 
     override fun onStart() {
         super.onStart()
         RadioHub.listeners += listener
-        RadioHub.snapshot?.let { show(it) }
+        RadioHub.coverListeners += coversListener
+        screen.show(RadioHub.snapshot)
     }
 
     override fun onResume() {
         super.onResume()
-        overlayButton.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
+        settings.resume(Settings.canDrawOverlays(this))
         RadioHub.poke(this)
     }
 
     override fun onStop() {
         RadioHub.listeners -= listener
+        RadioHub.coverListeners -= coversListener
+        screen.stop()
         super.onStop()
     }
+
+    private fun showRadio() {
+        leaveSettings.isEnabled = false
+        swap(screen.view)
+        screen.show(RadioHub.snapshot)
+    }
+
+    private fun showSettings() {
+        leaveSettings.isEnabled = true
+        settings.resume(Settings.canDrawOverlays(this))
+        swap(settings.view)
+    }
+
+    private fun swap(v: View) {
+        if (v.parent === host) return
+        host.removeAllViews()
+        host.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /** Spotify's sign-in: quick and silent once allowed. It gives App Remote's permission and the 60-minute pass. */
     private fun askSpotify() {
         val id = store.settings().clientId
         if (id.isBlank()) {
-            status.text = Texts.problem(Problem.NO_CLIENT_ID)
+            say(Texts.problem(Problem.NO_CLIENT_ID))
             return
         }
-        permissionAsked = true
         val request = AuthorizationRequest.Builder(id, AuthorizationResponse.Type.TOKEN, REDIRECT_URI)
             .setScopes(arrayOf("app-remote-control", "user-library-read", "user-library-modify"))
             .build()
         signIn.launch(AuthorizationClient.createLoginActivityIntent(this, request))
     }
 
-    private fun layout(): View {
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad * 2, pad, pad)
+    private fun screenActions() = object : ScreenActions {
+        override fun tune(station: Int) = RadioHub.send(this@MainActivity, Order.Tune(station))
+        override fun off() = RadioHub.send(this@MainActivity, Order.Off)
+        override fun refresh() = RadioHub.send(this@MainActivity, Order.Refresh(force = true))
+        override fun like() = RadioHub.send(this@MainActivity, Order.Like)
+        override fun powerOn() {
+            val s = RadioHub.snapshot ?: return
+            Estela.powerOnStation(s, store.lastStation())?.let { tune(it) }
         }
-        root += TextView(this).apply { text = "Spyral · prueba del motor"; textSize = 20f; setTextColor(RED) }
-        clientId = EditText(this).apply {
-            hint = "Client ID de tu app de Spotify"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setText(store.settings().clientId)
-        }
-        root += clientId
-        root += button("Guardar y pedir permiso a Spotify") {
-            store.saveSettings(store.settings().copy(clientId = clientId.text.toString().trim()))
+        override fun openSettings() = showSettings()
+    }
+
+    private fun settingsActions() = object : SettingsActions {
+        override fun saveClientId(id: String) {
+            store.saveSettings(store.settings().copy(clientId = id))
             askSpotify()
         }
-        status = TextView(this).apply { textSize = 16f; setPadding(0, pad, 0, pad) }
-        root += status
-        stationList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root += stationList
-        root += button("Apagar") { RadioHub.send(this, Order.Off) }
-        refreshButton = button("Actualizar") { RadioHub.send(this, Order.Refresh(force = true)) }
-        root += refreshButton
-        likeButton = button("♡ Me gusta") { RadioHub.send(this, Order.Like) }
-        root += likeButton
-        overlayButton = button("Permitir mostrar sobre otras apps (barra lateral)") {
+
+        override fun allowOverlay() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
         }
-        root += overlayButton
-        root += Switch(this).apply {
-            text = "Sonar mientras recorres las estaciones"
-            isChecked = store.settings().liveTuning
-            setOnCheckedChangeListener { _: CompoundButton, on: Boolean ->
-                store.saveSettings(store.settings().copy(liveTuning = on))
-            }
-        }
-        root += button("Salir") {
-            RadioHub.send(this, Order.Quit)
+
+        override fun quit() {
+            RadioHub.send(this@MainActivity, Order.Quit)
             finish()
         }
-        return ScrollView(this).apply { addView(root) }
-    }
 
-    private fun show(s: Snapshot) {
-        val station = s.current?.let { s.stations.getOrNull(it)?.name }
-        val song = s.playing?.let { "${it.name} — ${it.artist}" }
-        status.text = listOfNotNull(
-            when (s.mode) {
-                Mode.OFF -> "Apagada"
-                Mode.TUNING -> "Sintonizando $station…"
-                Mode.PLAYING -> "Sonando: $station"
-            },
-            song.takeIf { s.mode == Mode.PLAYING },
-            s.problem?.let { Texts.problem(it) },
-        ).joinToString("\n")
-        refreshButton.text = Texts.refreshLabel(s)
-        refreshButton.isEnabled = !s.refreshing
-        likeButton.text = if (s.liked == true) "♥ En Me gusta" else "♡ Me gusta"
-        stationList.removeAllViews()
-        s.stations.forEachIndexed { i, st ->
-            val label = when {
-                i == s.current && s.mode == Mode.PLAYING -> "${st.name} · Sonando"
-                i == s.current && s.mode == Mode.TUNING -> "${st.name} · Sintonizando…"
-                else -> st.name
-            }
-            stationList += button(label) { RadioHub.send(this, Order.Tune(i)) }.apply {
-                isEnabled = s.available.getOrElse(i) { false }
-            }
-        }
-    }
-
-
-    private fun button(label: String, click: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setOnClickListener { click() }
-    }
-
-    private operator fun LinearLayout.plusAssign(v: View) = addView(v)
-
-    private companion object {
-        const val RED = 0xFFFF3B5C.toInt()
+        override fun back() = showRadio()
     }
 }
