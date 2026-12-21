@@ -20,9 +20,17 @@ enum class Problem { NO_CLIENT_ID, NOT_INSTALLED, NO_PREMIUM, NO_PERMISSION, OFF
  * and returns false / null when it failed or Spotify is not connected.
  */
 interface Player {
-    /** Shuffle off and repeat the whole playlist, so Spotify never picks songs on its own. */
+    /**
+     * Shuffle and repeat off. With songs played on their own, "repeat" would replay the same song if a jump
+     * came late; without it Spotify moves to another song, which Spyral notices and corrects.
+     */
     fun prepare(): Boolean
-    fun skipTo(playlistUri: String, index: Int): Boolean
+
+    /**
+     * Plays one song on its own, from 0:00. Not inside its playlist: there Spotify's Automix trims song ends
+     * (5–19 s, measured) and reports the trimmed length; a song on its own plays and reports whole.
+     */
+    fun playTrack(trackUri: String): Boolean
     fun pause(): Boolean
     fun resume(): Boolean
     fun seek(ms: Long): Boolean
@@ -36,6 +44,12 @@ interface Player {
     /** Null when Spotify could not say. */
     fun isLiked(uri: String): Boolean?
     fun like(uri: String): Boolean
+
+    /**
+     * Asks Spotify where it is right now. Its news only come when something changes, so a stall while
+     * loading goes unannounced; this is the check before trusting a projected position.
+     */
+    fun freshState(): PlayState?
 
     /** True while the link with the Spotify app works. */
     fun connected(): Boolean

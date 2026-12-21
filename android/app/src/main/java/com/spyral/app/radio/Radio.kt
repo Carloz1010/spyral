@@ -20,6 +20,8 @@ data class Snapshot(
     val playing: PlayState?,
     val liked: Boolean?,
     val problem: Problem?,
+    /** True while «Actualizar» compares the stations with Spotify. */
+    val refreshing: Boolean = false,
 )
 
 /**
@@ -38,6 +40,8 @@ class Radio(
     private val random: Random = Random.Default,
     /** True while the phone has internet; without it Spotify cannot load a station's songs. */
     private val online: () -> Boolean = { true },
+    /** Diagnostic lines (no secrets): only timing, to measure the radio on the phone. */
+    private val log: (String) -> Unit = {},
 ) {
     var onSnapshot: ((Snapshot) -> Unit)? = null
 
@@ -45,6 +49,12 @@ class Radio(
     private val timelines = mutableMapOf<String, Timeline>()
     private val sourceTracks = mutableMapOf<String, List<Track>>()
     private val unavailable = mutableSetOf<String>()
+    /** The link dropped while music played (Spotify closed or killed): the station comes back after reconnecting. */
+    private var lostWhilePlaying = false
+
+    /** Which refresh is running: a newer one stops the older one's remaining steps. */
+    private var refreshRound = 0
+    private var refreshing = false
     private var current: Int? = null
     private var mode = Mode.OFF
     private var soundingIndex = 0
@@ -82,20 +92,36 @@ class Radio(
 
     /**
      * Compares the stations with Spotify (only those older than a day, or all with `force`), one station
-     * per step, so the song-end jumps queued in between are not held up.
+     * per step. Each step queues the next one only when it ends, so a station change or a song-end jump
+     * asked meanwhile waits for one station, not for all of them (11 took 20 s on the phone). A new
+     * refresh replaces one still running. `force` is «Actualizar»: the screens say it is working.
      */
-    fun refresh(force: Boolean) {
-        if (force) run { unavailable.clear() }
-        for (station in stations) run {
-            when (library.refresh(listOf(station), token(), force)) {
-                is Refresh.RateLimited -> problem = Problem.RATE_LIMITED
-                Refresh.Offline -> problem = Problem.OFFLINE
-                Refresh.Done, Refresh.Unauthorized ->
-                    if (problem == Problem.RATE_LIMITED || problem == Problem.OFFLINE) problem = null
+    fun refresh(force: Boolean) = run {
+        if (force) unavailable.clear()
+        val round = ++refreshRound
+        if (force) refreshing = true
+        refreshStep(stations, 0, force, round)
+    }
+
+    private fun refreshStep(list: List<StationConfig>, i: Int, force: Boolean, round: Int) {
+        if (round != refreshRound) return
+        if (i >= list.size) {
+            if (refreshing) {
+                refreshing = false
+                publish()
             }
-            rebuild(station.uri)
-            publish()
+            return
         }
+        val station = list[i]
+        when (library.refresh(listOf(station), token(), force)) {
+            is Refresh.RateLimited -> problem = Problem.RATE_LIMITED
+            Refresh.Offline -> problem = Problem.OFFLINE
+            Refresh.Done, Refresh.Unauthorized ->
+                if (problem == Problem.RATE_LIMITED || problem == Problem.OFFLINE) problem = null
+        }
+        rebuild(station.uri)
+        publish()
+        run { refreshStep(list, i + 1, force, round) }
     }
 
     /** Saves the sounding song in Me gusta. If it is already there it only says so; it never removes one. */
@@ -116,26 +142,53 @@ class Radio(
         if (mode != Mode.PLAYING || problem == Problem.LOST) return@run
         val tl = currentTimeline() ?: return@run
         val t = now()
-        if (tl.at(t).index != soundingIndex || tl.msLeft(t) <= END_LEAD_MS + crossfadeMs) jumpToNext()
+        // What is heard is Spotify's position (it can fall behind the clock while loading); the clock is the fallback.
+        val s = player.state()?.takeIf { it.trackUri == tl.track(soundingIndex).uri && !it.paused && it.durationMs > 0 }
+        val spotifyLeft = s?.let { it.durationMs - (it.positionMs + (t - it.atMs)) }
+        val due = if (spotifyLeft != null) {
+            spotifyLeft <= END_LEAD_MS + crossfadeMs
+        } else {
+            tl.at(t).index != soundingIndex || tl.msLeft(t) <= END_LEAD_MS + crossfadeMs
+        }
+        if (due && spotifyLeft != null) {
+            // Spotify may have stalled without saying so: ask where it really is before cutting the song.
+            val fresh = player.freshState()
+                ?.takeIf { it.trackUri == tl.track(soundingIndex).uri && !it.paused && it.durationMs > 0 }
+            val freshLeft = fresh?.let { it.durationMs - it.positionMs }
+            if (freshLeft != null && freshLeft > END_LEAD_MS + crossfadeMs) {
+                log("jump held: projected=$spotifyLeft real=$freshLeft")
+                return@run
+            }
+        }
+        if (due) {
+            log("jump: clockLeft=${tl.msLeft(t)} spotifyLeft=$spotifyLeft crossfade=$crossfadeMs")
+            jumpToNext(lower = false)
+        }
     }
 
     /** The service tells the radio about connection problems (or null when they are over). */
     fun report(problem: Problem?) = run {
+        if (problem == Problem.LOST && mode == Mode.PLAYING) lostWhilePlaying = true
         this.problem = problem
         publish()
     }
 
     /**
      * After a reconnection, with the first state of the new link: a pause or another song means Off
-     * (Spyral never fights back); the station's own songs out of step are tuned again.
+     * (Spyral never fights back); the station's own songs out of step are tuned again. When the link
+     * dropped while music played, a stopped or empty Spotify means Spotify was closed: the station
+     * comes back by itself (user's choice, 2026-12-21). A pause seen before the drop already turned it Off.
      */
     fun reconnected() = run {
         if (problem == Problem.LOST) problem = null
+        val closed = lostWhilePlaying
+        lostWhilePlaying = false
         val i = current
         val tl = currentTimeline()
         if (mode != Mode.PLAYING || i == null || tl == null) return@run publish()
-        val s = player.waitForFreshState(3_000) ?: return@run publish()
+        val s = player.waitForFreshState(3_000) ?: return@run if (closed) tuneNow(i) else publish()
         when {
+            s.paused && closed -> return@run tuneNow(i)
             s.paused -> {
                 mode = Mode.OFF
                 pausedStation = i
@@ -196,7 +249,7 @@ class Radio(
             val near = tl.msLeft(now()) < NEAR_END_MS + crossfadeMs
             val chosen = playable(uri, tl, if (near) tl.indexAfter(start.index) else start.index)
             val track = tl.track(chosen)
-            if (!player.skipTo(uri, track.playlistIndex)) return fail(uri)
+            if (!player.playTrack(track.uri)) return fail(uri)
             val arrived = player.waitForTrack(track.uri, 5_000) ?: return fail(null)
             if (arrived.trackUri != track.uri) {
                 // Spotify's playlist order changed since it was saved: read it again, once.
@@ -233,7 +286,12 @@ class Radio(
     }
 
     /** The current song ended (or Spotify moved on): go to the station's next song, from its start. */
-    private fun jumpToNext() {
+    /**
+     * Goes to the station's next song. At a song end (`lower` false) Spotify is not lowered: the next song
+     * starts from 0:00 anyway, and lowering cut the end short. When Spotify already moved on to a song that
+     * is not the station's (`lower` true), it is lowered while Spyral jumps.
+     */
+    private fun jumpToNext(lower: Boolean) {
         val i = current ?: return
         val uri = stations[i].uri
         val tl = currentTimeline() ?: return
@@ -241,16 +299,19 @@ class Radio(
         val track = tl.track(next)
         var ducked = false
         try {
-            ducker.duck()
-            ducked = true
-            if (!player.skipTo(uri, track.playlistIndex)) return fail(uri)
+            if (lower) {
+                ducker.duck()
+                ducked = true
+            }
+            if (!player.playTrack(track.uri)) return fail(uri)
             val arrived = player.waitForTrack(track.uri, 5_000)
             if (arrived?.trackUri != track.uri) {
-                // Stay low while the full sequence finds the right song.
+                // The full sequence finds the right song (staying low if it already is).
+                val wasDucked = ducked
                 ducked = false
-                return tuneNow(i, alreadyDucked = true)
+                return tuneNow(i, alreadyDucked = wasDucked)
             }
-            ducker.release()
+            if (ducked) ducker.release()
             ducked = false
             // The clock counts from when the song really arrived, not from after the waits.
             tl.set(Spot(next, arrived.positionMs), arrived.atMs)
@@ -279,6 +340,12 @@ class Radio(
         val tl = currentTimeline() ?: return
         val sounding = tl.track(soundingIndex)
         if (s.paused) {
+            // Spotify stops by itself at the end of a song played on its own (Autoplay off) when the jump
+            // came late: that is the song ending, not the person pausing.
+            val t = now()
+            val atTheEnd = s.trackUri == sounding.uri &&
+                ((s.durationMs > 0 && s.durationMs - s.positionMs <= PAUSED_AT_END_MS) || tl.at(t).index != soundingIndex)
+            if (atTheEnd) return jumpToNext(lower = false)
             pausedStation = current
             mode = Mode.OFF
             current = null
@@ -287,7 +354,7 @@ class Radio(
         if (s.trackUri == sounding.uri) return
         val t = now()
         val songIsEnding = tl.at(t).index != soundingIndex || tl.msLeft(t) <= AUTO_ADVANCE_MS + crossfadeMs
-        if (songIsEnding) return jumpToNext()
+        if (songIsEnding) return jumpToNext(lower = true)
         // Far from the end: the person picked something else in Spotify. Spyral steps aside.
         mode = Mode.OFF
         current = null
@@ -384,13 +451,17 @@ class Radio(
                 playing = player.state(),
                 liked = liked.takeIf { mode == Mode.PLAYING },
                 problem = problem,
+                refreshing = refreshing,
             ),
         )
     }
 
     private companion object {
-        /** How long before a song's end the jump to the next one starts (the duck itself takes 400 ms). Tuned on the phone. */
-        const val END_LEAD_MS = 400L
+        /** How long before the end (by Spotify's position) the jump starts: the check and the jump take 0.1–0.3 s, and the tick comes every 0.2 s. */
+        const val END_LEAD_MS = 500L
+
+        /** A pause this close to the end of the sounding song is Spotify stopping at its end. */
+        const val PAUSED_AT_END_MS = 1_500L
 
         /** Spotify takes about this long to sound after resume; the seek aims that far ahead. */
         const val LEAD_MS = 150L

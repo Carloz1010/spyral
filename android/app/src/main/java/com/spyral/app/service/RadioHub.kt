@@ -61,6 +61,11 @@ object RadioHub {
         ctx.startService(intent)
     }
 
+    /** Lets the service check again whether it may show the edge bar (after the permission screen). */
+    fun poke(ctx: Context) {
+        if (running) ctx.startService(Intent(ctx, RadioService::class.java))
+    }
+
     internal fun publish(s: Snapshot) {
         snapshot = s
         // No secrets here: station, mode and song only, to measure the radio on the phone.

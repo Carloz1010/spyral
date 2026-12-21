@@ -58,6 +58,11 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
         if (uri == null) File(dir, "station.txt").delete() else write("station.txt", uri)
     }
 
+    /** Height of the edge bar on screen, in pixels from the top, as the person left it. */
+    fun barY(): Int? = read("bar.txt")?.trim()?.toIntOrNull()
+
+    fun saveBarY(y: Int) = write("bar.txt", y.toString())
+
     /** Wall-clock time until which Spotify's Web API asked Spyral not to ask again (0 = no wait). */
     fun webWaitUntil(): Long = read("webwait.txt")?.trim()?.toLongOrNull() ?: 0
 

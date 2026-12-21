@@ -58,19 +58,30 @@ class RadioTest {
             PlayState(uri, uri, "x", null, realDurations[uri] ?: 0, pos, paused, atMs)
 
         override fun connected() = connected
+
+        /** How far Spotify really fell behind without saying so (it stalled loading); seen on the next fresh read. */
+        var stallMs = 0L
+        override fun freshState(): PlayState? {
+            calls += "freshState"
+            val c = current ?: return null
+            val pos = if (c.paused) c.positionMs else c.positionMs + (clock - c.atMs) - stallMs
+            stallMs = 0
+            current = c.copy(positionMs = pos, atMs = clock)
+            return current
+        }
         override fun crossfadeMs() = crossfade
         override fun waitForFreshState(timeoutMs: Long): PlayState? { calls += "waitForFreshState"; current = fresh ?: current; return fresh }
 
         override fun prepare(): Boolean { calls += "prepare"; return true }
-        override fun skipTo(playlistUri: String, index: Int): Boolean {
-            calls += "skipTo $index"
+        override fun playTrack(trackUri: String): Boolean {
+            calls += "play $trackUri"
             if (throwOnSkip) throw IllegalStateException("broken")
             if (goOfflineOnSkip) online = false
             return skipWorks
         }
         override fun pause(): Boolean { calls += "pause"; current = current?.copy(paused = true); return true }
         override fun resume(): Boolean { calls += "resume"; current = current?.copy(paused = false); return true }
-        override fun seek(ms: Long): Boolean { calls += "seek $ms"; return true }
+        override fun seek(ms: Long): Boolean { calls += "seek $ms"; current = current?.copy(positionMs = ms, atMs = clock); return true }
         override fun state(): PlayState? = current
         override fun waitForTrack(uri: String, timeoutMs: Long): PlayState? {
             calls += "waitForTrack $uri"
@@ -99,6 +110,9 @@ class RadioTest {
 
     private val player = FakePlayer()
     private val catalogCalls = mutableListOf<String>()
+
+    /** Runs while Spotify reads a station: what the person does meanwhile. */
+    private var whileReading: ((String) -> Unit)? = null
     private val catalogOverride = mutableMapOf<String, List<CatalogItem>>()
 
     /** When set, the radio's steps wait here instead of running at once (like the real worker thread). */
@@ -118,10 +132,11 @@ class RadioTest {
         store.saveDurations((songs("a") + songs("b")).associate { it.uri to it.durationMs })
         val catalog = Catalog { uri ->
             catalogCalls += uri
+            whileReading?.invoke(uri)
             catalogOverride[uri] ?: songs(uri.removePrefix("spotify:playlist:")).map { CatalogItem(it.uri, it.name, it.artist) }
         }
         val library = Library(store, catalog, WebApi { _, _ -> HttpResult(500, "", null) }) { System.currentTimeMillis() }
-        radio = Radio(player, ducker, library, store, { clock }, { step -> queue?.addLast(step) ?: step() }, { null }, Random(7)) { online }
+        radio = Radio(player, ducker, library, store, { clock }, { step -> queue?.addLast(step) ?: step() }, { null }, Random(7), online = { online })
         radio.onSnapshot = { last = it }
     }
 
@@ -140,7 +155,7 @@ class RadioTest {
         val track = timeline(0).track(0)
         assertEquals(
             listOf(
-                "prepare", "duck", "pause", "skipTo ${track.playlistIndex}", "waitForTrack ${track.uri}", "pause",
+                "prepare", "duck", "pause", "play ${track.uri}", "waitForTrack ${track.uri}", "pause",
                 "seek 10150", "waitForPosition", "resume", "waitForPlaying", "release", "isLiked",
             ),
             calls,
@@ -164,7 +179,7 @@ class RadioTest {
         timeline(0).set(Spot(0, first.durationMs - 1_500), clock)
         radio.tune(0)
         val next = timeline(0).track(1)
-        assertTrue(calls.toString(), "skipTo ${next.playlistIndex}" in calls)
+        assertTrue(calls.toString(), "play ${next.uri}" in calls)
         assertTrue(calls.toString(), "seek 0" in calls)
     }
 
@@ -173,9 +188,10 @@ class RadioTest {
         tuneKnown()
         val next = timeline(0).track(1)
         calls.clear()
-        clock += timeline(0).msLeft(clock) - 300
+        clock += timeline(0).msLeft(clock) - 200
         radio.onTick()
-        assertEquals(listOf("duck", "skipTo ${next.playlistIndex}", "waitForTrack ${next.uri}", "release", "isLiked"), calls)
+        // No lowering at a song end: the next song starts from 0:00 anyway, and lowering cut the end short.
+        assertEquals(listOf("freshState", "play ${next.uri}", "waitForTrack ${next.uri}", "isLiked"), calls)
         assertEquals(Spot(1, 0), timeline(0).at(clock))
     }
 
@@ -195,7 +211,7 @@ class RadioTest {
         calls.clear()
         clock += timeline(0).msLeft(clock) + 200
         player.emit("spotify:track:somewhere-else", paused = false)
-        assertEquals(listOf("duck", "skipTo ${next.playlistIndex}", "waitForTrack ${next.uri}", "release", "isLiked"), calls)
+        assertEquals(listOf("duck", "play ${next.uri}", "waitForTrack ${next.uri}", "release", "isLiked"), calls)
         assertEquals(Mode.PLAYING, last?.mode)
     }
 
@@ -220,6 +236,32 @@ class RadioTest {
     }
 
     @Test
+    fun spotifyPausingAtTheEndOfTheSongIsTheSongEndingNotAnOutsidePause() {
+        // A late jump (the worker was busy) with Spotify's Autoplay off: Spotify stops at the end by itself.
+        tuneKnown()
+        val sounding = timeline(0).track(0)
+        val next = timeline(0).track(1)
+        calls.clear()
+        clock += timeline(0).msLeft(clock) + 300
+        player.current = player.at(sounding.uri, player.realDurations.getValue(sounding.uri), paused = true)
+        player.onState?.invoke(player.current!!)
+        assertTrue(calls.toString(), "play ${next.uri}" in calls)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun aPauseNearTheEndByPositionAloneIsAlsoTheSongEnding() {
+        tuneKnown()
+        val sounding = timeline(0).track(0)
+        calls.clear()
+        clock += 2_000
+        // Spotify says it stopped 0.8 s before the end, though Spyral's clock thinks there is more left.
+        player.current = player.at(sounding.uri, player.realDurations.getValue(sounding.uri) - 800, paused = true)
+        player.onState?.invoke(player.current!!)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
     fun startWithoutLastStationStaysOffAndSilent() {
         radio.start(playLast = true)
         assertTrue(calls.isEmpty())
@@ -231,7 +273,7 @@ class RadioTest {
     fun startWithLastStationTunesIt() {
         store.saveLastStation(b)
         radio.start(playLast = true)
-        assertTrue(calls.toString(), calls.any { it.startsWith("skipTo") })
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
         assertEquals(Mode.PLAYING, last?.mode)
         assertEquals(1, last?.current)
     }
@@ -267,7 +309,7 @@ class RadioTest {
         radio.tune(0)
         assertEquals(listOf(a), catalogCalls)
         assertEquals(Mode.PLAYING, last?.mode)
-        assertEquals(2, calls.count { it.startsWith("skipTo") })
+        assertEquals(2, calls.count { it.startsWith("play ") })
     }
 
     @Test
@@ -332,7 +374,7 @@ class RadioTest {
         calls.clear()
         clock += 20_000
         player.emit(song, paused = false)
-        assertTrue(calls.toString(), calls.any { it.startsWith("skipTo") })
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
         assertEquals(Mode.PLAYING, last?.mode)
     }
 
@@ -353,6 +395,44 @@ class RadioTest {
         player.fresh = player.at(timeline(0).track(0).uri, 12_000, paused = true)
         radio.reconnected()
         assertEquals(listOf("waitForFreshState"), calls)
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun closingSpotifyWhileItPlaysBringsTheStationBackAfterReconnecting() {
+        // The person swiped Spotify away (user's choice, 2026-12-21): the music comes back by itself.
+        tuneKnown()
+        radio.report(com.spyral.app.spotify.Problem.LOST)
+        clock += 10_000
+        calls.clear()
+        player.fresh = player.at(timeline(0).track(0).uri, 12_000, paused = true)
+        radio.reconnected()
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(null, last?.problem)
+    }
+
+    @Test
+    fun aRestartedSpotifyWithNothingLoadedAlsoBringsTheStationBack() {
+        tuneKnown()
+        radio.report(com.spyral.app.spotify.Problem.LOST)
+        calls.clear()
+        player.fresh = null
+        player.current = null
+        radio.reconnected()
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun aPauseSeenBeforeTheLinkDroppedStaysOff() {
+        tuneKnown()
+        player.emit(timeline(0).track(0).uri, paused = true)
+        radio.report(com.spyral.app.spotify.Problem.LOST)
+        calls.clear()
+        player.fresh = player.at(timeline(0).track(0).uri, 12_000, paused = true)
+        radio.reconnected()
+        assertFalse(calls.toString(), calls.any { it.startsWith("play ") })
         assertEquals(Mode.OFF, last?.mode)
     }
 
@@ -384,9 +464,9 @@ class RadioTest {
         player.crossfade = 5_000
         tuneKnown()
         calls.clear()
-        clock += timeline(0).msLeft(clock) - 5_300
+        clock += timeline(0).msLeft(clock) - 5_200
         radio.onTick()
-        assertTrue(calls.toString(), calls.any { it.startsWith("skipTo") })
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
     }
 
     @Test
@@ -467,13 +547,41 @@ class RadioTest {
     }
 
     @Test
+    fun aTuneDuringARefreshWaitsOnlyForTheStationBeingRead() {
+        // On the phone a refresh of 11 stations took 20 s and the station changes waited for all of it.
+        radio.start(playLast = false)
+        val steps = ArrayDeque<() -> Unit>()
+        queue = steps
+        radio.refresh(force = true)
+        // The person changes station while the first one is being read.
+        whileReading = { if (catalogCalls.size == 1) radio.tune(1) }
+        while (calls.none { it.startsWith("play ") } && steps.isNotEmpty()) steps.removeFirst()()
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
+        assertEquals(1, catalogCalls.size)
+        while (steps.isNotEmpty()) steps.removeFirst()()
+        assertEquals(3, catalogCalls.size)
+    }
+
+    @Test
+    fun aRefreshSaysItIsWorkingUntilTheLastStation() {
+        radio.start(playLast = false)
+        val steps = ArrayDeque<() -> Unit>()
+        queue = steps
+        radio.refresh(force = true)
+        steps.removeFirst()()
+        assertEquals(true, last?.refreshing)
+        while (steps.isNotEmpty()) steps.removeFirst()()
+        assertEquals(false, last?.refreshing)
+    }
+
+    @Test
     fun theClockFollowsWhenTheNextSongReallyStarted() {
         tuneKnown()
         calls.clear()
         releaseMs = 150
-        clock += timeline(0).msLeft(clock) - 300
-        radio.onTick()
-        // The song arrived before the 150 ms release wait: the clock counts from its arrival, not from later.
+        clock += timeline(0).msLeft(clock) + 100
+        // Spotify moved on by itself: Spyral lowers it, jumps, and the song arrives before the 150 ms release wait.
+        player.emit("spotify:track:somewhere-else", paused = false)
         assertEquals(Spot(1, 150), timeline(0).at(clock))
     }
 
@@ -508,5 +616,42 @@ class RadioTest {
         radio.tune(0)
         assertEquals(null, last?.problem)
         assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun spotifysOwnPositionDecidesWhenTheSongEnds() {
+        tuneKnown()
+        // Spotify is 1 s behind Spyral's clock (it stalled loading): the end is where Spotify is, not the clock.
+        player.current = player.current?.let { it.copy(positionMs = it.positionMs - 1_000) }
+        calls.clear()
+        clock += timeline(0).msLeft(clock) - 200
+        radio.onTick()
+        assertFalse(calls.toString(), calls.any { it.startsWith("play ") })
+        clock += 900
+        radio.onTick()
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
+    }
+
+    @Test
+    fun aSilentStallIsCheckedWithSpotifyBeforeJumping() {
+        tuneKnown()
+        // Spotify stalled 15 s loading and never said so: its last news projects 0.2 s left, but 15.2 s are left.
+        player.stallMs = 15_000
+        calls.clear()
+        clock += timeline(0).msLeft(clock) - 350
+        radio.onTick()
+        assertEquals(listOf("freshState"), calls)
+        clock += 15_000
+        radio.onTick()
+        assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
+    }
+
+    @Test
+    fun eachSongIsPlayedOnItsOwnNotInsideThePlaylist() {
+        // Inside a playlist Spotify's Automix trims song ends and reports the trimmed length; a song on its own is whole.
+        tuneKnown()
+        val playing = timeline(0).track(0)
+        assertTrue(calls.toString(), "play ${playing.uri}" in calls)
+        assertFalse(calls.toString(), calls.any { it.contains("playlist") })
     }
 }

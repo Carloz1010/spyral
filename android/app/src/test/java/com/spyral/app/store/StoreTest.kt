@@ -65,4 +65,17 @@ class StoreTest {
         again.saveLastStation(null)
         assertNull(store().lastStation())
     }
+
+    @Test
+    fun barPositionSurvivesARestart() {
+        store().saveBarY(700)
+        assertEquals(700, store().barY())
+    }
+
+    @Test
+    fun missingOrBadBarFileGivesNull() {
+        assertNull(store().barY())
+        File(tmp.root, "bar.txt").writeText("x")
+        assertNull(store().barY())
+    }
 }

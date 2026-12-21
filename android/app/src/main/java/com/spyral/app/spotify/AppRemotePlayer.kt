@@ -1,7 +1,10 @@
 package com.spyral.app.spotify
 
 import android.os.SystemClock
+import android.graphics.Bitmap
 import com.spotify.android.appremote.api.SpotifyAppRemote
+import com.spotify.protocol.types.Image
+import com.spotify.protocol.types.ImageUri
 import com.spotify.protocol.client.CallResult
 import com.spotify.protocol.types.PlayerState
 import com.spotify.protocol.types.Repeat
@@ -33,9 +36,31 @@ class AppRemotePlayer : Player {
     }
 
     private fun received(s: PlayerState) {
-        val t = s.track ?: return
-        val state = PlayState(
-            trackUri = t.uri ?: return,
+        val state = toPlayState(s) ?: return
+        val before = synchronized(lock) { latest }
+        if (before?.trackUri != state.trackUri || before.paused != state.paused) {
+            android.util.Log.i("Spyral", "spotify: ${state.name} paused=${state.paused} at=${state.positionMs} length=${state.durationMs}")
+        }
+        synchronized(lock) {
+            latest = state
+            lock.notifyAll()
+        }
+        onState?.invoke(state)
+    }
+
+    override fun freshState(): PlayState? {
+        val state = toPlayState(call { it.playerApi.playerState } ?: return null) ?: return null
+        synchronized(lock) {
+            // Only a newer answer replaces what the subscription already said.
+            if (latest?.trackUri == state.trackUri) latest = state
+        }
+        return state
+    }
+
+    private fun toPlayState(s: PlayerState): PlayState? {
+        val t = s.track ?: return null
+        return PlayState(
+            trackUri = t.uri ?: return null,
             name = t.name ?: "",
             artist = t.artist?.name ?: "",
             imageId = t.imageUri?.raw,
@@ -44,15 +69,6 @@ class AppRemotePlayer : Player {
             paused = s.isPaused,
             atMs = SystemClock.elapsedRealtime(),
         )
-        val before = synchronized(lock) { latest }
-        if (before?.trackUri != state.trackUri || before.paused != state.paused) {
-            android.util.Log.i("Spyral", "spotify: ${state.name} paused=${state.paused} at=${state.positionMs}")
-        }
-        synchronized(lock) {
-            latest = state
-            lock.notifyAll()
-        }
-        onState?.invoke(state)
     }
 
     private fun <T> call(make: (SpotifyAppRemote) -> CallResult<T>): T? {
@@ -75,13 +91,9 @@ class AppRemotePlayer : Player {
     }
 
     override fun prepare(): Boolean =
-        command { it.playerApi.setShuffle(false) } && command { it.playerApi.setRepeat(Repeat.ALL) }
+        command { it.playerApi.setShuffle(false) } && command { it.playerApi.setRepeat(Repeat.OFF) }
 
-    override fun skipTo(playlistUri: String, index: Int): Boolean {
-        if (command { it.playerApi.skipToIndex(playlistUri, index) }) return true
-        // Seen in the spike: a jump into a playlist that is not loaded yet can fail once; loading it first fixes it.
-        return command { it.playerApi.play(playlistUri) } && command { it.playerApi.skipToIndex(playlistUri, index) }
-    }
+    override fun playTrack(trackUri: String) = command { it.playerApi.play(trackUri) }
 
     override fun pause() = command { it.playerApi.pause() }
     override fun resume() = command { it.playerApi.resume() }
@@ -137,4 +149,7 @@ class AppRemotePlayer : Player {
     override fun isLiked(uri: String): Boolean? = call { it.userApi.getLibraryState(uri) }?.isAdded
 
     override fun like(uri: String): Boolean = call { it.userApi.addToLibrary(uri) } != null
+
+    /** A song's cover, small (the bar shows it at 44 dp). Waits for Spotify: call it off the main thread. */
+    fun songImage(imageId: String): Bitmap? = call { it.imagesApi.getImage(ImageUri(imageId), Image.Dimension.THUMBNAIL) }
 }

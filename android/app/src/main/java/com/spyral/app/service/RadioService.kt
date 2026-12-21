@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -15,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.spotify.android.appremote.api.SpotifyAppRemote
@@ -23,6 +26,7 @@ import com.spyral.app.radio.AndroidDucker
 import com.spyral.app.radio.Library
 import com.spyral.app.radio.Mode
 import com.spyral.app.radio.Radio
+import com.spyral.app.radio.Snapshot
 import com.spyral.app.spotify.AppRemoteCatalog
 import com.spyral.app.spotify.AppRemotePlayer
 import com.spyral.app.spotify.Connector
@@ -30,6 +34,11 @@ import com.spyral.app.spotify.Problem
 import com.spyral.app.spotify.WebApi
 import com.spyral.app.spotify.httpGet
 import com.spyral.app.store.Store
+import com.spyral.app.ui.BarActions
+import com.spyral.app.ui.CoverStore
+import com.spyral.app.ui.EdgeBar
+import com.spyral.app.ui.connectingSnapshot
+import com.spyral.app.ui.httpBytes
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -48,10 +57,19 @@ class RadioService : Service() {
         private const val NOTIFICATION_ID = 8
         private const val TAG = "Spyral"
         private const val TICK_MS = 200L
+
+        /** Station pictures: the store itself decides which are due (daily, or every minute without one). */
+        private const val COVERS_MS = 60_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+
+    /** Pictures (station covers and song covers) wait for the network here, never in the radio's line. */
+    private val pictures = Executors.newSingleThreadExecutor()
+    private lateinit var covers: CoverStore
+    private lateinit var bar: EdgeBar
+    private val barListener: (Snapshot) -> Unit = { bar.update(it) }
     private val player = AppRemotePlayer()
     private lateinit var store: Store
     private lateinit var radio: Radio
@@ -71,6 +89,17 @@ class RadioService : Service() {
         }
     }
 
+    private val coversTick = object : Runnable {
+        override fun run() {
+            val uris = (RadioHub.snapshot?.stations ?: store.stations()).map { it.uri }
+            onPictures {
+                val changed = covers.refresh(uris)
+                if (changed.isNotEmpty()) main.post { if (!destroyed) bar.coversChanged() }
+            }
+            main.postDelayed(this, COVERS_MS)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -87,21 +116,30 @@ class RadioService : Service() {
             { block -> runOnWorker(block) },
             { RadioHub.validToken() },
             online = ::hasInternet,
+            log = { Log.i(TAG, it) },
         )
         radio.onSnapshot = { RadioHub.publish(it) }
+        covers = CoverStore(filesDir, { httpGet(it, null) }, ::httpBytes, System::currentTimeMillis)
+        bar = EdgeBar(this, store, covers, barActions())
+        RadioHub.listeners += barListener
+        bar.update(RadioHub.snapshot ?: connectingSnapshot(store.stations(), hasInternet()))
         RadioHub.running = true
         main.post(tick)
+        main.post(coversTick)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         showNotification()
         val order = intent?.getStringExtra(EXTRA_ORDER)
         if (order == "quit") {
+            bar.hide()
             radio.turnOff()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+        // The bar shows only with "show over other apps" allowed; checked on every visit to Spyral.
+        if (Settings.canDrawOverlays(this)) bar.show() else bar.hide()
         if (!radioStarted && intent?.getBooleanExtra(EXTRA_PLAY_LAST, false) == true) playLast = true
         if (remote == null && !connecting) connect()
         when (order) {
@@ -116,7 +154,10 @@ class RadioService : Service() {
     override fun onDestroy() {
         destroyed = true
         RadioHub.running = false
+        RadioHub.listeners -= barListener
+        bar.hide()
         main.removeCallbacksAndMessages(null)
+        pictures.shutdownNow()
         val r = remote
         // Last in line: steps already queued (like the Off before «Salir») still reach Spotify first.
         worker.execute {
@@ -125,6 +166,33 @@ class RadioService : Service() {
         }
         worker.shutdown()
         super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bar.screenChanged()
+    }
+
+    private fun barActions() = object : BarActions {
+        override fun tune(station: Int) = radio.tune(station)
+        override fun off() = radio.turnOff()
+        override fun refresh() = radio.refresh(force = true)
+        override fun like() = radio.likeCurrent()
+        override fun songImage(imageId: String, done: (Bitmap?) -> Unit) {
+            onPictures {
+                val bmp = player.songImage(imageId)
+                main.post { if (!destroyed) done(bmp) }
+            }
+        }
+    }
+
+    private fun onPictures(block: () -> Unit) {
+        if (destroyed || pictures.isShutdown) return
+        try {
+            pictures.execute { safely(block) }
+        } catch (_: RejectedExecutionException) {
+            // The service closed between the check and the call.
+        }
     }
 
     private fun connect() {

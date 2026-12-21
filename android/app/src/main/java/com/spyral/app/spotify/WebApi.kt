@@ -50,12 +50,12 @@ class WebApi(private val get: (url: String, token: String) -> HttpResult?) {
     }
 }
 
-/** The real network call. Null means no network (or it failed before Spotify answered). */
-fun httpGet(url: String, token: String): HttpResult? = try {
+/** The real network call. Null means no network (or it failed before Spotify answered). No pass when `token` is null. */
+fun httpGet(url: String, token: String?): HttpResult? = try {
     val c = URL(url).openConnection() as HttpURLConnection
     c.connectTimeout = 8_000
     c.readTimeout = 8_000
-    c.setRequestProperty("Authorization", "Bearer $token")
+    if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
     val code = c.responseCode
     val stream = if (code in 200..299) c.inputStream else c.errorStream
     val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
