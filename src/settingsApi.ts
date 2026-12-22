@@ -55,3 +55,9 @@ export function selectorKeyName(event: KeyboardEvent): string | null {
   if (event.key === "Tab") return "Tab";
   return /^F([1-9]|1[0-2])$/.test(event.key) ? event.key : null;
 }
+
+/** The user agreement and privacy policy, in the browser. */
+export const openTerms = () =>
+  invoke<void>("open_spotify_page", {
+    url: "https://github.com/Carloz1010/spyral/blob/main/src-tauri/terms.txt",
+  });

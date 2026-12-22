@@ -17,6 +17,7 @@ interface SettingsActions {
     fun allowOverlay()
     fun askSpotifyAgain()
     fun changeClientId()
+    fun readTerms()
     fun quit()
     fun back()
 }
@@ -91,10 +92,27 @@ class SettingsScreen(private val ctx: Context, private val version: String, priv
             addView(p.pill("Cambiar Client ID") { actions.changeClientId() }, p.wrap().apply { marginStart = p.dp(10) })
         }, p.wide().apply { topMargin = p.dp(10) })
 
+        column.addView(p.section("Tus datos"))
+        column.addView(dataList("Lo que Spyral usa", Privacy.uses, "✓", Brand.RED), p.wide())
+        column.addView(dataList("Lo que nunca toma", Privacy.never, "✕", Brand.MUTED), p.wide().apply { topMargin = p.dp(12) })
+        column.addView(p.link("Leer el acuerdo de uso y privacidad completo") { actions.readTerms() }, p.wrap().apply { topMargin = p.dp(12) })
+
         column.addView(p.line(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, p.dp(1)).apply { topMargin = p.dp(24) })
         column.addView(p.pill("Salir de Spyral") { actions.quit() }, p.wrap().apply { topMargin = p.dp(16) })
         column.addView(p.help("Apaga la radio y quita la barra hasta que vuelvas a abrir Spyral."), p.wide().apply { topMargin = p.dp(8) })
         column.addView(p.help("Spyral $version").apply { textSize = 12f }, p.wide().apply { topMargin = p.dp(24) })
         return ScrollView(ctx).apply { addView(column) }
+    }
+
+    /** A small heading and its lines, each marked with `mark` in `markColor`. */
+    private fun dataList(heading: String, lines: List<String>, mark: String, markColor: Int) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(p.text(Brand.body(ctx, 600), 14f, Brand.WHITE).apply { text = heading }, p.wide().apply { topMargin = p.dp(4) })
+        lines.forEach { line ->
+            addView(LinearLayout(ctx).apply {
+                addView(p.text(Brand.body(ctx, 700), 14f, markColor).apply { text = mark }, LinearLayout.LayoutParams(p.dp(22), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(p.help(line), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, p.wide().apply { topMargin = p.dp(6) })
+        }
     }
 }

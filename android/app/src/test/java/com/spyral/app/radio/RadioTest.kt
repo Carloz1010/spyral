@@ -41,6 +41,9 @@ class RadioTest {
         var loadMs = 0L
         var connected = true
         var skipWorks = true
+
+        /** How many songs a Spotify that just woke up refuses before it works. */
+        var refusals = 0
         var playingWorks = true
         var crossfade = 0L
         var throwOnSkip = false
@@ -78,6 +81,7 @@ class RadioTest {
             calls += "play $trackUri"
             if (throwOnSkip) throw IllegalStateException("broken")
             if (goOfflineOnSkip) online = false
+            if (refusals > 0) { refusals--; return false }
             return skipWorks
         }
         override fun pause(): Boolean { calls += "pause"; current = current?.copy(paused = true); return true }
@@ -277,6 +281,24 @@ class RadioTest {
         assertTrue(calls.toString(), calls.any { it.startsWith("play ") })
         assertEquals(Mode.PLAYING, last?.mode)
         assertEquals(1, last?.current)
+    }
+
+    @Test
+    fun startTriesAgainWhenSpotifyIsStillWakingUp() {
+        store.saveLastStation(b)
+        player.refusals = 1
+        radio.start(playLast = true)
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(1, last?.current)
+    }
+
+    @Test
+    fun startTriesAgainOnlyOnce() {
+        store.saveLastStation(b)
+        player.skipWorks = false
+        radio.start(playLast = true)
+        assertEquals(2, calls.count { it.startsWith("play ") })
+        assertEquals(Mode.OFF, last?.mode)
     }
 
     @Test
@@ -743,5 +765,16 @@ class RadioTest {
         val playing = timeline(0).track(0)
         assertTrue(calls.toString(), "play ${playing.uri}" in calls)
         assertFalse(calls.toString(), calls.any { it.contains("playlist") })
+    }
+
+    @Test
+    fun theHeartIsNeverShownForASongItWasNotAskedFor() {
+        player.liked = true
+        tuneKnown()
+        assertEquals(true, last?.liked)
+        // Spotify already moved to another song, not yet asked about: the heart says nothing yet.
+        player.current = player.at("spotify:track:other", 0, false)
+        radio.useStations(store.stations())
+        assertEquals(null, last?.liked)
     }
 }

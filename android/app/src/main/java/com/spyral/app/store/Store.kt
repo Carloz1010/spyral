@@ -11,8 +11,17 @@ data class StationConfig(val name: String, val uri: String)
 /** A station's songs as last read from Spotify. `checkedAtMs` is wall-clock time. */
 data class CachedStation(val tracks: List<Track>, val checkedAtMs: Long)
 
-/** `barLeft`: the edge bar sits on the left edge instead of the right one. */
-data class Settings(val clientId: String = "", val liveTuning: Boolean = true, val barLeft: Boolean = false)
+/**
+ * `barLeft`: the edge bar sits on the left edge instead of the right one. `acceptedTerms`: the date of
+ * the user agreement the person accepted (null: never). `spotifyAllowed`: Spotify said yes to this Client ID once.
+ */
+data class Settings(
+    val clientId: String = "",
+    val liveTuning: Boolean = true,
+    val barLeft: Boolean = false,
+    val acceptedTerms: String? = null,
+    val spotifyAllowed: Boolean = false,
+)
 
 /**
  * Spyral's files in the app's private folder (the phone's %APPDATA%\com.spyral.app).
@@ -89,6 +98,8 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
             clientId = o.get("clientId")?.takeIf { it.isJsonPrimitive }?.asString ?: "",
             liveTuning = o.get("liveTuning")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true,
             barLeft = o.get("barLeft")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
+            acceptedTerms = o.get("acceptedTerms")?.takeIf { it.isJsonPrimitive }?.asString,
+            spotifyAllowed = o.get("spotifyAllowed")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
         )
     } ?: Settings()
 
@@ -97,6 +108,8 @@ class Store(private val dir: File, private val bundledStations: () -> String) {
             addProperty("clientId", settings.clientId)
             addProperty("liveTuning", settings.liveTuning)
             addProperty("barLeft", settings.barLeft)
+            settings.acceptedTerms?.let { addProperty("acceptedTerms", it) }
+            addProperty("spotifyAllowed", settings.spotifyAllowed)
         }.toString())
     }
 

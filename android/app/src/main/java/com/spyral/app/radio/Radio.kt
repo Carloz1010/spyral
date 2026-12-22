@@ -62,6 +62,8 @@ class Radio(
     private var mode = Mode.OFF
     private var soundingIndex = 0
     private var liked: Boolean? = null
+    /** The song `liked` answers for: the heart is shown only next to that song. */
+    private var likedFor: String? = null
     private var problem: Problem? = null
     private var crossfadeMs = 0L
 
@@ -77,7 +79,10 @@ class Radio(
     fun start(playLast: Boolean) = run {
         stations.forEach { rebuild(it.uri) }
         val i = stations.indexOfFirst { it.uri == store.lastStation() }
-        if (playLast && i >= 0 && isAvailable(i)) tuneNow(i) else publish()
+        if (!playLast || i < 0 || !isAvailable(i)) return@run publish()
+        tuneNow(i)
+        // A Spotify that was closed takes a few seconds to wake up and may miss the first song: once more.
+        if (mode == Mode.OFF && !spotifyReady && problem == null) tuneNow(i)
     }
 
     fun tune(station: Int) = run { tuneNow(station) }
@@ -168,6 +173,7 @@ class Radio(
         } else if (player.like(song.uri)) {
             liked = player.isLiked(song.uri) ?: true
         }
+        likedFor = song.uri
         publish()
     }
 
@@ -289,7 +295,8 @@ class Radio(
             if (!player.playTrack(track.uri)) return fail(uri.takeIf { spotifyReady })
             val arrived = player.waitForTrack(track.uri, 5_000) ?: return fail(null)
             if (arrived.trackUri != track.uri) {
-                // Spotify's playlist order changed since it was saved: read it again, once.
+                // Spotify played another song than the one asked (the song may have left the playlist):
+                // read the station again, once, and tune from the fresh list.
                 player.pause()
                 if (retried || !online()) return fail(uri)
                 library.refresh(listOf(stations[i]), token(), force = true)
@@ -317,15 +324,15 @@ class Radio(
             mode = Mode.PLAYING
             if (problem == Problem.LOST || problem == Problem.OFFLINE) problem = null
             liked = player.isLiked(track.uri)
+            likedFor = track.uri
             publish()
         } finally {
             if (ducked) ducker.release()
         }
     }
 
-    /** The current song ended (or Spotify moved on): go to the station's next song, from its start. */
     /**
-     * Goes to the station's next song. At a song end (`lower` false) Spotify is not lowered: the next song
+     * The current song ended (or Spotify moved on): goes to the station's next song, from its start. At a song end (`lower` false) Spotify is not lowered: the next song
      * starts from 0:00 anyway, and lowering cut the end short. When Spotify already moved on to a song that
      * is not the station's (`lower` true), it is lowered while Spyral jumps.
      */
@@ -357,6 +364,7 @@ class Radio(
             soundingIndex = next
             learn(uri, tl, arrived)
             liked = player.isLiked(track.uri)
+            likedFor = track.uri
             publish()
         } finally {
             if (ducked) ducker.release()
@@ -481,14 +489,15 @@ class Radio(
     private fun soundingTrack(): Track? = currentTimeline()?.track(soundingIndex)
 
     private fun publish() {
+        val state = player.state()
         onSnapshot?.invoke(
             Snapshot(
                 stations = stations,
                 available = stations.indices.map { isAvailable(it) },
                 current = current,
                 mode = mode,
-                playing = player.state(),
-                liked = liked.takeIf { mode == Mode.PLAYING },
+                playing = state,
+                liked = liked.takeIf { mode == Mode.PLAYING && state != null && state.trackUri == likedFor },
                 problem = problem,
                 refreshing = refreshing,
             ),

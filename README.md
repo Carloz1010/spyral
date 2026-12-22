@@ -7,19 +7,21 @@
   <a href="docs/README.en.md">English</a>
 </p>
 
-<p align="center"><b>Convierte tus playlists de Spotify en estaciones de radio en tu escritorio.</b><br>
-Mantén una tecla, elige una estación y suelta. Sin saltar canciones ni elegir la siguiente.<br>
-Para Windows 10 y 11. Gratis y de código abierto.</p>
+<p align="center"><b>Tus playlists de Spotify, como una radio de verdad.</b><br>
+Cada estación sigue sonando aunque no la escuches: al sintonizarla entras en la canción y el segundo por donde va.<br>
+Para Windows y Android. Gratis y de código abierto.</p>
 
 <p align="center">
   <a href="https://github.com/Carloz1010/spyral/releases"><b>Descargar</b></a> ·
   <a href="#primeros-pasos"><b>Primeros pasos</b></a> ·
-  <a href="#cómo-se-usa"><b>Cómo se usa</b></a>
+  <a href="#cómo-se-usa"><b>Cómo se usa</b></a> ·
+  <a href="#spyral-en-android"><b>Android</b></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Carloz1010/spyral/releases"><img src="https://img.shields.io/github/v/release/Carloz1010/spyral?include_prereleases&label=versi%C3%B3n&color=FF3B5C" alt="Última versión"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-3A3A44" alt="Windows 10 y 11">
+  <img src="https://img.shields.io/badge/Android-8%2B-3A3A44" alt="Android 8 o más nuevo">
   <img src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React-3A3A44" alt="Tauri 2, Rust y React">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-FF3B5C" alt="Licencia MIT"></a>
 </p>
@@ -27,8 +29,10 @@ Para Windows 10 y 11. Gratis y de código abierto.</p>
 <p align="center"><img src="docs/demo.gif" width="900" alt="Recorriendo las estaciones en la franja de Spyral: las portadas se deslizan y cada estación empieza a sonar"><br>
 <sub>Mantén Tab y la franja de estaciones aparece arriba, sobre lo que estés haciendo.</sub></p>
 
-Hice Spyral para volver a descubrir música sin tener que buscarla. Cada **estación** es una playlist de Spotify que avanza
-sola, como una radio de verdad, aunque no la estés escuchando: la sintonizas y entras en la mitad de lo que esté sonando.
+Spyral es un reproductor especial que usa Spotify para que escuches tus playlists como **estaciones de radio**. Cada
+estación sigue sonando aunque no la escuches: al sintonizarla entras en la canción y el segundo por donde va, y no puedes
+saltar ni elegir la siguiente. Así vuelves a descubrir música por casualidad, fuera de lo que siempre te recomienda el
+algoritmo.
 
 Trae **11 playlists oficiales de Spotify**, de reguetón y salsa a rock y electrónica, para que encuentres canciones
 nuevas desde el primer día. Son solo el punto de partida: puedes cambiarlas por las tuyas y
@@ -114,12 +118,19 @@ Abre Spotify en la misma PC, toca el ícono de dispositivos y elige **Spyral**. 
 <details>
 <summary><b>Activar Me gusta (opcional)</b></summary>
 
-Para guardar canciones con Q necesitas tu propia app en el panel de Spotify para desarrolladores:
+Para guardar canciones con Q necesitas tu propia app en el
+[panel de Spotify para desarrolladores](https://developer.spotify.com/dashboard). Es gratis y se hace una sola vez; los
+mismos pasos están en **Configuración → Me gusta**. El panel está en inglés: los nombres entre «» son los que verás.
 
-1. En Spyral abre **Configuración → Me gusta** y sigue los pasos. Crea una app con la Redirect URI
-   `http://127.0.0.1:8000/callback` y la **Web API**.
-2. Copia su **Client ID** (el *client secret* no hace falta), pégalo en Spyral y pulsa **Conectar**.
-3. Acepta en el navegador. El permiso dura 180 días.
+1. Abre el panel e inicia sesión con tu cuenta de Spotify.
+2. Pulsa «Create app». En «App name» escribe Spyral y en «App description» la que quieras.
+3. En «Redirect URIs» escribe `http://127.0.0.1:8000/callback` y pulsa «Add».
+4. Marca «I understand and agree…» y pulsa «Save». Se abre la página de tu app.
+5. Arriba, en «Client ID», copia el código de 32 letras y números (el «Client secret» no hace falta), pégalo en Spyral y
+   pulsa **Conectar**. Acepta en el navegador: el permiso dura 180 días.
+
+¿Ya creaste la app en el teléfono? Usa la misma: en su página pulsa «Edit», agrega la dirección del paso 3 en «Redirect
+URIs» con «Add» y pulsa «Save».
 
 </details>
 
@@ -146,9 +157,83 @@ Pulsa **Editar**, junto a «Estaciones». En Spotify usa **Compartir → Copiar 
 en «Agregar estación». Al pulsar **Guardar cambios** la radio se reinicia unos segundos. Solo las playlists públicas
 muestran su portada. **Volver a las originales** recupera las 11 estaciones de fábrica.
 
+## Spyral en Android
+
+También hay una versión para el teléfono (**beta**). En vez de una tecla, tiene una **rayita roja** en el borde de la
+pantalla: la arrastras y aparece el menú con las portadas de tus estaciones, encima de cualquier app.
+
+| La radio | La barra lateral | La guía |
+|---|---|---|
+| <img src="docs/android-radio.png" width="260" alt="Pantalla de Spyral: la canción que suena y las estaciones"> | <img src="docs/android-bar.png" width="260" alt="Menú de la barra lateral con las portadas"> | <img src="docs/android-guide.png" width="260" alt="Bienvenida con los pasos para crear la app de Spotify"> |
+
+### Qué necesitas
+
+- Un teléfono con **Android 8 o más nuevo**.
+- **La app de Spotify** con tu cuenta **Premium**: la música sale de ella. En el teléfono no se usa Soloist.
+- **Tu propia app en el panel de Spotify** (gratis, se hace una vez). Si ya la creaste para Me gusta en el PC, usa la misma.
+
+### 1. Instala Spyral
+
+En [Releases](https://github.com/Carloz1010/spyral/releases) descarga el archivo `Spyral-android-….apk` desde el teléfono y
+ábrelo. Android te pedirá permitir instalar apps de ese origen (el navegador o Archivos): permítelo solo para esto. Al
+abrir Spyral aparece el acuerdo de uso y privacidad; nada se conecta a Spotify antes de que toques **Acepto**.
+
+### 2. Crea tu app de Spotify
+
+La bienvenida de Spyral te guía con estos mismos pasos y botones para copiar cada dato. El panel es más cómodo en un
+computador: **Enviar los datos** te los manda (por WhatsApp o correo) para tenerlos a mano. El panel está en inglés: los
+nombres entre «» son los que verás.
+
+1. Abre el [panel de Spotify para desarrolladores](https://developer.spotify.com/dashboard) e inicia sesión con tu
+   cuenta de Spotify.
+2. Pulsa «Create app». En «App name» escribe Spyral y en «App description» algo como «Mi radio». «Website» puede quedar
+   vacío.
+3. En «Redirect URIs» pega `spyral://callback` y pulsa «Add».
+4. Marca la casilla «I understand and agree…» y pulsa «Save». Se abre la página de tu app.
+5. Junto a «App details» pulsa «Edit» y baja hasta «Android packages». En «Package name» pega `com.spyral.app` y en
+   «Package SHA1 fingerprint» la **huella** que te muestra Spyral. Pulsa «Add» y luego «Save», al final de la página.
+6. Arriba, en «Client ID», copia el código de 32 letras y números y pégalo en Spyral.
+
+¿Ya tenías una app (por ejemplo, la de Me gusta en el PC)? Ábrela, pulsa «Edit» y haz solo los pasos 3 y 5.
+
+### 3. Termina la bienvenida
+
+Toca **Dar permiso a Spotify** y acepta en la pantalla de Spotify. Después casi nunca vuelve: solo un momento
+cuando Spyral necesita leer las duraciones de canciones nuevas. Luego permite **Mostrar sobre
+otras apps** (es la barra lateral) y las notificaciones. En Xiaomi pon la batería de Spyral en **Sin restricciones**
+para que la radio no se corte con la pantalla apagada.
+
+### Cómo se usa
+
+- **La rayita roja:** arrástrala hacia dentro (o tócala) para abrir el menú. Desliza las portadas y la estación que
+  dejes en el centro suena al quedarte un momento. Ahí también están **Apagar**, **Actualizar** y el corazón de
+  **Me gusta**.
+- La rayita se sube o baja arrastrándola por el borde, y en **Configuración** puedes pasarla al borde izquierdo.
+- **La pantalla de Spyral** muestra lo que suena y todas tus estaciones. Mantén el dedo sobre una para ver qué suena ahí
+  sin cambiarte. **Editar** funciona como en el PC: pega el enlace de una playlist para agregarla.
+
+Ten en cuenta:
+
+- **Cerrar Spotify corta la música** (por ejemplo, quitándolo de recientes), porque el sonido sale de Spotify. Spyral lo
+  nota y en unos segundos vuelve a sintonizar. Para evitarlo, fija Spotify en recientes (en Xiaomi: mantén presionada
+  su tarjeta y toca el candado).
+- **Cerrar la pantalla de Spyral no apaga la radio:** la rayita sigue ahí. Para apagarla del todo usa
+  **Configuración → Salir de Spyral**.
+- **Actualizar:** instala el `.apk` nuevo encima; tus ajustes y estaciones se conservan. Si tenías una copia de prueba
+  instalada desde el código, desinstálala primero (está firmada con otra llave). **Desinstalar** borra todo lo que
+  Spyral guardó en el teléfono.
+- Las playlists privadas suenan, pero sin su portada ni su nombre de Spotify: esos datos solo se pueden leer de las
+  públicas.
+
 ## Privacidad
 
-Spyral no tiene cuentas, estadísticas ni seguimiento, ni servidor propio.
+Spyral no tiene cuentas, estadísticas ni seguimiento, ni servidor propio. En las dos apps, **Configuración → Tus
+datos** muestra lo mismo que esta sección.
+
+**Lo que Spyral nunca toma:** tu contraseña ni tu correo (inicias sesión en Spotify, no en Spyral); lo que escribes o
+haces en otras apps (en el PC solo reacciona a sus teclas; en el teléfono, solo a los toques sobre su barra); tus
+archivos, fotos, contactos, ubicación, otras playlists ni historial. Nada sale hacia el autor ni hacia terceros: solo se
+habla con Spotify.
 
 | | |
 |---|---|
@@ -156,10 +241,12 @@ Spyral no tiene cuentas, estadísticas ni seguimiento, ni servidor propio.
 | **En el Administrador de credenciales** | Tu clave de Soloist y, si lo activaste, el permiso de Me gusta. Nunca en un archivo |
 | **En internet** | Solo Spotify: Soloist reproduce la música y Spyral le pide las portadas, si hay conexión y, si lo activaste, los Me gusta |
 | **Teclado** | Spyral solo reacciona a sus teclas. Nunca guarda ni registra lo que escribes |
+| **En tu teléfono** | Ajustes, tu Client ID, estaciones, canciones y portadas en la carpeta privada de Spyral, sin copias de seguridad de Android. El permiso de Spotify dura una hora y solo vive en la memoria. Me gusta va siempre conectado: Spyral pregunta si cada canción está ahí y guarda la que suena cuando tocas el corazón |
 
 Para desconectar Me gusta usa **Configuración → Me gusta → Desconectar**, o quita el acceso en tu
 [cuenta de Spotify](https://www.spotify.com/account/apps/). El instalador muestra el
-[acuerdo de uso y la política de privacidad](src-tauri/terms.txt) antes de instalar.
+[acuerdo de uso y la política de privacidad](src-tauri/terms.txt) antes de instalar; en Android aparece al abrir Spyral la
+primera vez.
 
 ## Desarrollo
 

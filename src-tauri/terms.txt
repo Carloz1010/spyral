@@ -1,14 +1,14 @@
 ﻿SPYRAL: ACUERDO DE USO Y PRIVACIDAD
-Última actualización: 14 de diciembre de 2026
+Última actualización: 21 de diciembre de 2026
 
-Spyral es un programa personal y gratuito, sin venta, hecho por Carloz1010. No es de Spotify ni está respaldado por Spotify. Al pulsar «Acepto» aceptas este acuerdo. Si no estás de acuerdo, no instales Spyral.
+Spyral es un programa personal y gratuito, sin venta, hecho por Carloz1010. No es de Spotify ni está respaldado por Spotify. Spyral existe para Windows y para Android. Al pulsar «Acepto» (en el instalador del PC o al abrir Spyral por primera vez en el teléfono) aceptas este acuerdo. Si no estás de acuerdo, no instales ni uses Spyral.
 
 
 PARTE 1. ACUERDO DE USO
 
 1. Uso personal. Usa Spyral solo para escuchar música tú, sin fines comerciales. No lo uses para emitir o reproducir música en público ni en un negocio.
 
-2. Tu acceso a Spotify. Necesitas Spotify Premium, tu propia copia de Spotify Soloist y tu propia clave. No compartas tu clave. Al usar Spotify y Soloist también aplican los términos de Spotify.
+2. Tu acceso a Spotify. Necesitas Spotify Premium. En el PC necesitas además tu propia copia de Spotify Soloist y tu propia clave; en Android, la app de Spotify y tu propia app del panel de desarrolladores de Spotify (su Client ID). No compartas tu clave. Al usar Spotify y Soloist también aplican los términos de Spotify.
 
 3. Lo que no puedes hacer. No puedes modificar la plataforma, el servicio ni el contenido de Spotify, ni crear obras derivadas de ellos. Tampoco puedes descompilarlos, desensamblarlos, aplicarles ingeniería inversa ni convertirlos de otra forma en código fuente o en otra forma legible, hasta donde la ley lo permita.
 
@@ -33,17 +33,23 @@ El uso de tus datos en Spyral se rige por esta política.
    - Tu clave de Soloist y, si conectas Me gusta, el permiso de Spotify, en el Administrador de credenciales de Windows.
    - Soloist, que es de Spotify, guarda tu sesión y sus propios archivos en la carpeta Soloist de tu usuario.
 
-3. Para qué se usa: para reproducir tus estaciones y mostrar la canción que suena. Si conectas Me gusta, Spyral también lee el nombre de tu cuenta, consulta si la canción que suena ya está en tus Me gusta y la guarda cuando pulsas Q. No lee nada más de tu cuenta.
+   Qué se guarda en tu teléfono (Android), en la carpeta privada de Spyral, que otras apps no pueden leer:
+   - Tus ajustes (incluido tu Client ID), tu última estación, tus estaciones, los nombres, canciones y duraciones de tus playlists, el lugar de la barra lateral y las portadas de las estaciones.
+   - Spyral no deja que Android copie estos datos en tus copias de seguridad ni a un teléfono nuevo.
+   - El permiso de Spotify dura una hora y solo se guarda en la memoria mientras Spyral está abierta; no se escribe en el teléfono. La sesión de tu cuenta la guarda la app de Spotify.
 
-4. Con quién se conecta: Spyral solo se comunica con Spotify. La reproducción la hace Soloist, y lo que Spotify recibe se rige por la política de privacidad de Spotify.
+3. Para qué se usa: para reproducir tus estaciones y mostrar la canción que suena. Si conectas Me gusta, Spyral también lee el nombre de tu cuenta (en el PC), consulta si la canción que suena ya está en tus Me gusta y la guarda cuando pulsas Q en el PC o el corazón en el teléfono. En el teléfono, Me gusta siempre está conectado: el permiso que das a Spyral incluye leer y guardar tus Me gusta. No lee nada más de tu cuenta.
 
-5. Teclado: Spyral solo reacciona a sus propias teclas. No guarda ni registra lo que escribes.
+4. Con quién se conecta: Spyral solo se comunica con Spotify. La reproducción la hace Soloist en el PC y la app de Spotify en el teléfono. Spyral también pide a Spotify las portadas y los nombres de las playlists y la duración de las canciones. Lo que Spotify recibe se rige por la política de privacidad de Spotify.
+
+5. Teclado y pantalla: en el PC, Spyral solo reacciona a sus propias teclas. En el teléfono, la barra lateral se muestra sobre otras apps y solo reacciona a los toques sobre ella y su menú. Spyral no guarda ni registra lo que escribes ni lo que haces en otras apps.
 
 6. Cookies: Spyral no usa cookies propias ni permite que otros pongan cookies para seguirte. Las páginas de Spotify que Spyral abre en tu navegador pueden usar las suyas; puedes administrarlas en tu navegador.
 
 7. Cómo desconectarte y borrar tus datos:
    - Me gusta: en Spyral, Configuración > Me gusta > Desconectar. El permiso se borra de tu PC en ese momento.
    - También puedes quitar el acceso en https://www.spotify.com/account/apps/
-   - Todo lo demás: desinstala Spyral y borra las carpetas com.spyral.app y Soloist indicadas arriba, y la clave «radio-escritorio/soloist» en el Administrador de credenciales de Windows. Desinstalar no borra esos datos por sí solo.
+   - Todo lo demás en el PC: desinstala Spyral y borra las carpetas com.spyral.app y Soloist indicadas arriba, y la clave «radio-escritorio/soloist» en el Administrador de credenciales de Windows. Desinstalar no borra esos datos por sí solo.
+   - En el teléfono: desinstala Spyral, o en los Ajustes de Android ve a Apps > Spyral > Almacenamiento > Borrar datos. En Android, desinstalar sí borra todo lo que Spyral guardó.
 
 8. Contacto: si tienes preguntas sobre tus datos, escribe en https://github.com/Carloz1010/spyral/issues. Es una página pública: no pongas ahí claves ni datos personales.

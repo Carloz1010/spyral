@@ -57,3 +57,17 @@ class StationDraft(private val initial: List<StationConfig>, now: List<StationCo
         if (canRemove && index in list.indices) list.removeAt(index)
     }
 }
+
+/**
+ * The stations with each «Playlist nueva» (added offline) renamed to its playlist's name once Spotify
+ * gives it; null when nothing changes. A name Spotify already gave is never touched.
+ */
+fun namedBySpotify(stations: List<StationConfig>, titleOf: (String) -> String?): List<StationConfig>? {
+    var changed = false
+    val named = stations.map { s ->
+        val title = if (s.name == FALLBACK_NAME) titleOf(s.uri) else null
+        if (title != null) changed = true
+        if (title != null) s.copy(name = title) else s
+    }
+    return named.takeIf { changed }
+}

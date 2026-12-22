@@ -15,6 +15,8 @@ const CREDENTIAL: &str = "spyral/spotify";
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const AUTHORIZE: &str = "https://accounts.spotify.com/authorize?";
 const DASHBOARD: &str = "https://developer.spotify.com/dashboard";
+/// The user agreement and privacy policy, as published in the repository.
+const TERMS_PAGE: &str = "https://github.com/Carloz1010/spyral/blob/main/src-tauri/terms.txt";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const ANSWER_PAGE: &str = "<!DOCTYPE html><html lang=\"es\"><meta charset=\"utf-8\"><title>Spyral</title>\
 <body style=\"font-family:system-ui;background:#16161a;color:#fff;display:grid;place-items:center;height:90vh\">\
@@ -86,17 +88,23 @@ fn wait_answer(listener: &TcpListener) -> Result<String, String> {
     Err("timeout".into())
 }
 
-/// Opens Spotify's own page in the browser: the authorization, the developer dashboard or
-/// Soloist's download and key pages.
-#[tauri::command]
-pub fn open_spotify_page(url: String) -> Result<(), String> {
+/// The only pages Spyral opens: Spotify's authorization, the developer dashboard, Soloist's download
+/// and key pages, and Spyral's own user agreement.
+fn can_open(url: &str) -> bool {
     let known = [
         DASHBOARD,
+        TERMS_PAGE,
         crate::soloist::DOWNLOAD_PAGE,
         crate::soloist::KEY_PAGE,
     ];
-    if !url.starts_with(AUTHORIZE) && !known.contains(&url.as_str()) {
-        return Err("not a Spotify page".into());
+    url.starts_with(AUTHORIZE) || known.contains(&url)
+}
+
+/// Opens one of the pages `can_open` allows in the browser.
+#[tauri::command]
+pub fn open_spotify_page(url: String) -> Result<(), String> {
+    if !can_open(&url) {
+        return Err("not a page Spyral opens".into());
     }
     use std::os::windows::process::CommandExt;
     std::process::Command::new("rundll32.exe")
@@ -127,5 +135,19 @@ pub fn forget_spotify_token() -> Result<(), String> {
     match entry()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_known_pages_open() {
+        assert!(can_open(DASHBOARD));
+        assert!(can_open(TERMS_PAGE));
+        assert!(can_open("https://accounts.spotify.com/authorize?client_id=x"));
+        assert!(!can_open("https://example.com/"));
+        assert!(!can_open("https://github.com/Carloz1010/spyral/blob/main/src-tauri/terms.txt?x"));
     }
 }

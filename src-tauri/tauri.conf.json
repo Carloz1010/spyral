@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Spyral",
-  "version": "0.2.0-beta",
+  "version": "0.2.1-beta",
   "identifier": "com.spyral.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,7 +34,7 @@
     "resources": { "../stations.json": "stations.json" },
     "publisher": "Spyral",
     "licenseFile": "terms.txt",
-    "shortDescription": "Radio de escritorio con playlists de Spotify",
+    "shortDescription": "Tus playlists de Spotify, como una radio de verdad",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

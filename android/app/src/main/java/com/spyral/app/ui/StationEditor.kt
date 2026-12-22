@@ -11,6 +11,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import com.spyral.app.store.StationConfig
 
 /** What the station editor asks Spyral to do. */
@@ -34,7 +35,10 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
     private val p = Pieces(ctx)
     private var draft = StationDraft(emptyList())
     private var own = false
-    private var replacing: Int? = null
+    /** The station whose «Cambiar» box is open (by its playlist, so it stays with it when rows move). */
+    private var replacing: String? = null
+    /** What is typed in that box, kept when the list is drawn again. */
+    private var replaceTyped = ""
     /** True while Spotify is asked a new playlist's name, or while saving: nothing can be touched. */
     private var busy = false
     private var saving = false
@@ -47,6 +51,16 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
     private val saveProblem = p.problem()
     private val saveButton = p.pill("Guardar cambios", main = true) { save() }
     private val resetButton = p.pill("Volver a las originales") { if (!busy) actions.reset() }
+    /** «Tienes cambios sin guardar»: shown when leaving with changes. */
+    private val leaveBox = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = View.GONE
+        setPadding(p.dp(14), p.dp(12), p.dp(14), p.dp(14))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = p.dp(12).toFloat()
+            setColor(Brand.GRAY)
+        }
+    }
 
     val view: View = build()
 
@@ -57,10 +71,22 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
         replacing = null
         busy = false
         saving = false
+        leaveBox.visibility = View.GONE
         addField.setText(typed)
         addProblem.say(null)
         saveProblem.say(null)
         render()
+    }
+
+    /**
+     * True when the editor can close now. With unsaved changes it asks first («Tienes cambios sin
+     * guardar») and answers false; «Salir sin guardar» then closes it.
+     */
+    fun leave(): Boolean {
+        if (!draft.changed || saving) return true
+        leaveBox.visibility = View.VISIBLE
+        (view as ScrollView).smoothScrollTo(0, 0)
+        return false
     }
 
     /** What to keep when the phone turns. */
@@ -80,7 +106,15 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
             orientation = LinearLayout.VERTICAL
             setPadding(p.dp(18), p.dp(6), p.dp(18), p.dp(24))
         }
-        column.addView(p.back { actions.back() }, p.wrap())
+        column.addView(p.back { if (leave()) actions.back() }, p.wrap())
+        leaveBox.addView(p.text(Brand.body(ctx, 600), 15f, Brand.WHITE).apply { text = "Tienes cambios sin guardar" })
+        leaveBox.addView(p.help("Si sales ahora, se pierden."), p.wide().apply { topMargin = p.dp(2) })
+        leaveBox.addView(LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(p.pill("Seguir editando", main = true) { leaveBox.visibility = View.GONE }, p.wrap())
+            addView(p.pill("Salir sin guardar") { actions.back() }, p.wrap().apply { marginStart = p.dp(10) })
+        }, p.wide().apply { topMargin = p.dp(10) })
+        column.addView(leaveBox, p.wide().apply { topMargin = p.dp(8) })
         column.addView(p.title("Estaciones"))
         column.addView(p.help(
             "Cada estación es una playlist de Spotify. Para agregar una, en Spotify usa Compartir → Copiar enlace " +
@@ -108,7 +142,7 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
 
     private fun render() {
         list.removeAllViews()
-        draft.stations.forEachIndexed { i, s -> list.addView(if (replacing == i) replaceRow(i) else row(i, s), p.wide()) }
+        draft.stations.forEachIndexed { i, s -> list.addView(if (replacing == s.uri) replaceRow(i) else row(i, s), p.wide()) }
         addBox.visibility = if (draft.canAdd) View.VISIBLE else View.GONE
         addButton.usable(!busy)
         addField.isEnabled = !busy
@@ -125,7 +159,13 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
         val middle = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         middle.addView(p.text(Brand.names(ctx, 600), 18f, Brand.WHITE).apply { text = s.name })
         val links = LinearLayout(ctx)
-        links.addView(p.link("Cambiar") { if (!busy) { replacing = i; render() } }.apply { usable(!busy) })
+        links.addView(p.link("Cambiar") {
+            if (!busy) {
+                replacing = s.uri
+                replaceTyped = ""
+                render()
+            }
+        }.apply { usable(!busy) })
         links.addView(p.link("Quitar") { if (!busy) { draft.remove(i); render() } }.apply {
             usable(!busy && draft.canRemove)
             if (!draft.canRemove) contentDescription = "Siempre debe quedar al menos una estación"
@@ -140,6 +180,9 @@ class StationEditor(private val ctx: Context, private val actions: EditorActions
         orientation = LinearLayout.VERTICAL
         setPadding(0, p.dp(8), 0, p.dp(8))
         val field = p.field("Pega el enlace de la nueva playlist")
+        field.setText(replaceTyped)
+        field.setSelection(replaceTyped.length)
+        field.doAfterTextChanged { replaceTyped = it?.toString() ?: "" }
         val problem = p.problem()
         addView(field, p.wide())
         addView(problem, p.wide().apply { topMargin = p.dp(6) })

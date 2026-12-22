@@ -6,6 +6,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.view.WindowManager
+import android.view.Display
+import android.hardware.display.DisplayManager
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.content.pm.ServiceInfo
@@ -43,6 +47,7 @@ import com.spyral.app.ui.EdgeBar
 import com.spyral.app.ui.connectingSnapshot
 import com.spyral.app.ui.httpBytes
 import java.util.concurrent.Executors
+import com.spyral.app.ui.namedBySpotify
 import java.util.concurrent.RejectedExecutionException
 
 /**
@@ -76,7 +81,12 @@ class RadioService : Service() {
     private lateinit var covers: CoverStore
     private lateinit var stationPictures: StationPictures<Bitmap>
     private lateinit var bar: EdgeBar
-    private val barListener: (Snapshot) -> Unit = { bar.update(it) }
+    private val barListener: (Snapshot) -> Unit = { s ->
+        bar.update(s)
+        // The song-end check runs only while a station plays: switched off, the phone rests.
+        main.removeCallbacks(tick)
+        if (s.mode == Mode.PLAYING) main.post(tick)
+    }
     private val player = AppRemotePlayer()
     private lateinit var store: Store
     private lateinit var radio: Radio
@@ -91,7 +101,8 @@ class RadioService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (RadioHub.snapshot?.mode == Mode.PLAYING) radio.onTick()
+            if (RadioHub.snapshot?.mode != Mode.PLAYING) return
+            radio.onTick()
             main.postDelayed(this, TICK_MS)
         }
     }
@@ -99,22 +110,64 @@ class RadioService : Service() {
     private val coversTick = object : Runnable {
         override fun run() {
             val uris = (RadioHub.snapshot?.stations ?: store.stations()).map { it.uri }
+            // Nobody sees the covers (no bar allowed, no Spyral screen open): Spotify is not asked.
+            val seen = android.provider.Settings.canDrawOverlays(this@RadioService) || RadioHub.coverListeners.isNotEmpty()
+            if (!seen) {
+                main.postDelayed(this, COVERS_MS)
+                return
+            }
             onPictures {
                 val changed = covers.refresh(uris)
-                if (changed.isNotEmpty()) {
-                    main.post {
-                        if (destroyed) return@post
-                        stationPictures.clear()
-                        bar.coversChanged()
-                        RadioHub.coverListeners.forEach { it() }
-                    }
+                // A station added without internet was saved as «Playlist nueva»: it takes its real name now.
+                // Read and saved on the main thread, like the editor's saves, so neither undoes the other.
+                val titles = uris.associateWith { covers.title(it) }
+                main.post {
+                    if (destroyed || !store.ownStations()) return@post
+                    val named = namedBySpotify(store.stations()) { titles[it] } ?: return@post
+                    store.saveStations(named)
+                    radio.useStations(store.stations())
                 }
+                // New files have a new date: `warmPictures` decodes just those, off the main thread.
+                if (changed.isNotEmpty()) main.post { if (!destroyed) warmPictures() }
             }
             main.postDelayed(this, COVERS_MS)
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /**
+     * Since Android 11 a window over other apps is added from a context made for it (the phone's screen
+     * and the overlay type), not from the service itself; before that, the service is the context.
+     */
+    private fun barContext(): Context {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return this
+        return try {
+            val screen = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY) ?: return this
+            createDisplayContext(screen).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "window context failed: ${e.javaClass.simpleName}")
+            this
+        }
+    }
+
+    /**
+     * Decodes the station covers not decoded yet on the pictures thread, then redraws the bar and the
+     * screen with them: neither decodes while drawing.
+     */
+    private fun warmPictures() {
+        val jobs = stationPictures.missing((RadioHub.snapshot?.stations ?: store.stations()).map { it.uri })
+        if (jobs.isEmpty()) return
+        onPictures {
+            val done = jobs.map { it to stationPictures.decodeOff(it) }
+            main.post {
+                if (destroyed) return@post
+                done.forEach { (job, picture) -> stationPictures.put(job, picture) }
+                bar.coversChanged()
+                RadioHub.coverListeners.forEach { it() }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -135,7 +188,8 @@ class RadioService : Service() {
         radio.onSnapshot = { RadioHub.publish(it) }
         covers = CoverStore(filesDir, { httpGet(it, null) }, ::httpBytes, System::currentTimeMillis)
         stationPictures = StationPictures(covers::file, { decodeSampled(it, (PICTURE_DP * resources.displayMetrics.density).toInt()) })
-        bar = EdgeBar(this, store, stationPictures, barActions())
+        bar = EdgeBar(barContext(), store, stationPictures, barActions())
+        warmPictures()
         RadioHub.link = screenLink()
         // A screen already open drew drawn looks while there was no service: it can show the real covers now.
         main.post { if (!destroyed) RadioHub.coverListeners.forEach { it() } }
@@ -247,7 +301,13 @@ class RadioService : Service() {
                 player.attach(r)
                 retries = 0
                 radio.report(problem)
-                if (problem == Problem.NO_PREMIUM) return@connect
+                if (problem == Problem.NO_PREMIUM) {
+                    // Let go of Spotify: a later poke (back to Spyral, «Comprobar») asks again, e.g. after upgrading.
+                    remote = null
+                    player.attach(null)
+                    SpotifyAppRemote.disconnect(r)
+                    return@connect
+                }
                 if (!radioStarted) {
                     radioStarted = true
                     radio.start(playLast)
@@ -260,6 +320,10 @@ class RadioService : Service() {
                 player.attach(null)
                 radio.report(problem)
                 Log.i(TAG, "Spotify link: $problem")
+                // Access removed in the Spotify account, another account, Spotify reinstalled: the next open asks again.
+                if (problem == Problem.NO_PERMISSION && store.settings().spotifyAllowed) {
+                    store.saveSettings(store.settings().copy(spotifyAllowed = false))
+                }
                 if (problem == Problem.LOST || problem == Problem.OFFLINE) reconnectLater()
             }
         }

@@ -13,6 +13,8 @@ import kotlin.math.abs
 
 /** [Player] on top of Spotify App Remote. `attach` swaps in a new connection after a reconnect. */
 class AppRemotePlayer : Player {
+    /** How many states the subscription has sent: tells a fresh answer whether news came meanwhile. */
+    private var events = 0L
     @Volatile private var remote: SpotifyAppRemote? = null
     private val lock = Object()
     private var latest: PlayState? = null
@@ -43,18 +45,21 @@ class AppRemotePlayer : Player {
         }
         synchronized(lock) {
             latest = state
+            events++
             lock.notifyAll()
         }
         onState?.invoke(state)
     }
 
     override fun freshState(): PlayState? {
+        val asked = synchronized(lock) { events }
         val state = toPlayState(call { it.playerApi.playerState } ?: return null) ?: return null
         synchronized(lock) {
-            // Only a newer answer replaces what the subscription already said.
-            if (latest?.trackUri == state.trackUri) latest = state
+            // Only a newer answer replaces what the subscription already said: if Spotify sent news while
+            // this question travelled (a pause, another song), that news is newer and stays.
+            if (events == asked && latest?.trackUri == state.trackUri) latest = state
+            return latest?.takeIf { events != asked } ?: state
         }
-        return state
     }
 
     private fun toPlayState(s: PlayerState): PlayState? {

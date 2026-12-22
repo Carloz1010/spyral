@@ -7,19 +7,21 @@
   <b>English</b>
 </p>
 
-<p align="center"><b>Turn your Spotify playlists into radio stations on your desktop.</b><br>
-Hold a key, pick a station, let go. No skipping, no choosing the next song.<br>
-For Windows 10 and 11. Free and open source.</p>
+<p align="center"><b>Your Spotify playlists, like a real radio.</b><br>
+Every station keeps playing even when you are not listening: tune in and you land on the song and the second it has reached.<br>
+For Windows and Android. Free and open source.</p>
 
 <p align="center">
   <a href="https://github.com/Carloz1010/spyral/releases"><b>Download</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
-  <a href="#how-to-use-it"><b>How to use it</b></a>
+  <a href="#how-to-use-it"><b>How to use it</b></a> ·
+  <a href="#spyral-on-android"><b>Android</b></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Carloz1010/spyral/releases"><img src="https://img.shields.io/github/v/release/Carloz1010/spyral?include_prereleases&label=release&color=FF3B5C" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-3A3A44" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Android-8%2B-3A3A44" alt="Android 8 or newer">
   <img src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React-3A3A44" alt="Tauri 2, Rust and React">
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF3B5C" alt="MIT license"></a>
 </p>
@@ -27,9 +29,10 @@ For Windows 10 and 11. Free and open source.</p>
 <p align="center"><img src="demo.gif" width="900" alt="Moving through the stations in the Spyral strip: the covers slide and each station starts playing"><br>
 <sub>Hold Tab and the station strip appears at the top of the screen, over whatever you are doing.</sub></p>
 
-I made Spyral to discover music again without having to look for it. Each **station** is a Spotify playlist that keeps
-moving on its own, like a real radio, even while you are not listening: tune in and you land in the middle of whatever
-is on.
+Spyral is a special player that uses Spotify so you can listen to your playlists as **radio stations**. Every station
+keeps playing even when you are not listening: tune in and you land on the song and the second it has reached, and you
+cannot skip or pick the next one. That way you discover music by chance again, outside what the algorithm always
+recommends.
 
 It comes with **11 official Spotify playlists**, from reggaeton and salsa to rock and electronic, so you can find new
 songs from day one. They are only a starting point: swap them for your own and make the radio yours with the
@@ -104,12 +107,18 @@ Open Spotify on the same computer, press the devices icon and choose **Spyral**.
 <details>
 <summary><b>Turning on Liked Songs (optional)</b></summary>
 
-Saving songs with Q needs your own app in the Spotify developer dashboard:
+Saving songs with Q needs your own app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard).
+It is free and done once; the same steps are in **Configuración → Me gusta**.
 
-1. In Spyral open **Configuración → Me gusta** and follow the steps there. Create an app with the redirect URI
-   `http://127.0.0.1:8000/callback` and the **Web API**.
-2. Copy its **Client ID** (the client secret is not needed), paste it into Spyral and press **Conectar**.
-3. Accept in the browser. The permission lasts 180 days.
+1. Open the dashboard and log in with your Spotify account.
+2. Press «Create app». Type Spyral in «App name» and anything in «App description».
+3. In «Redirect URIs» type `http://127.0.0.1:8000/callback` and press «Add».
+4. Tick «I understand and agree…» and press «Save». Your app's page opens.
+5. At the top, under «Client ID», copy the 32-character code (the «Client secret» is not needed), paste it into Spyral
+   and press **Conectar**. Accept in the browser: the permission lasts 180 days.
+
+Already made the app on your phone? Use the same one: on its page press «Edit», add the address from step 3 under
+«Redirect URIs» with «Add», and press «Save».
 
 </details>
 
@@ -136,9 +145,80 @@ Press **Editar**, next to "Estaciones". In Spotify use **Share → Copy link to 
 under "Agregar estación". When you press **Guardar cambios** the radio restarts for a few seconds. Only public playlists
 show their cover. **Volver a las originales** brings back the 11 original stations.
 
+## Spyral on Android
+
+There is also a phone version (**beta**, in Spanish). Instead of a key it has a **thin red bar** on the edge of the
+screen: drag it and a menu with your station covers appears, over any app.
+
+| The radio | The side bar | The guide |
+|---|---|---|
+| <img src="android-radio.png" width="260" alt="Spyral's screen: the current song and the stations"> | <img src="android-bar.png" width="260" alt="The side bar's menu with the station covers"> | <img src="android-guide.png" width="260" alt="Welcome screen with the steps to make the Spotify app"> |
+
+### What you need
+
+- A phone with **Android 8 or newer**.
+- **The Spotify app** with your **Premium** account: the music comes from it. Soloist is not used on the phone.
+- **Your own app in the Spotify dashboard** (free, done once). If you already made one for Liked Songs on the computer,
+  use the same one.
+
+### 1. Install Spyral
+
+From [Releases](https://github.com/Carloz1010/spyral/releases), download the `Spyral-android-….apk` file on your phone
+and open it. Android asks you to allow installing apps from that source (the browser or Files): allow it just for this.
+When Spyral opens it shows the user agreement and privacy policy; nothing connects to Spotify before you tap **Acepto**.
+
+### 2. Make your Spotify app
+
+Spyral's welcome screen walks you through these same steps, with buttons to copy each value. The dashboard is easier on
+a computer: **Enviar los datos** sends you the values (WhatsApp, email…) to have them at hand.
+
+1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and log in with your Spotify account.
+2. Press «Create app». Type Spyral in «App name» and something like «My radio» in «App description». «Website» can stay
+   empty.
+3. In «Redirect URIs» paste `spyral://callback` and press «Add».
+4. Tick «I understand and agree…» and press «Save». Your app's page opens.
+5. Next to «App details» press «Edit» and scroll to «Android packages». Paste `com.spyral.app` in «Package name» and the
+   **fingerprint** Spyral shows you in «Package SHA1 fingerprint». Press «Add», then «Save» at the bottom of the page.
+6. At the top, under «Client ID», copy the 32-character code and paste it into Spyral.
+
+Already have an app (for example, the Liked Songs one on the computer)? Open it, press «Edit» and do only steps 3 and 5.
+
+### 3. Finish the welcome
+
+Tap **Dar permiso a Spotify** and accept on Spotify's screen. After that it rarely comes back: only briefly when
+Spyral needs the lengths of new songs. Then allow **Display over
+other apps** (that is the side bar) and notifications. On Xiaomi phones set Spyral's battery to **No restrictions** so
+the radio keeps playing with the screen off.
+
+### How to use it
+
+- **The red bar:** drag it inwards (or tap it) to open the menu. Swipe the covers; the station you leave in the center
+  plays after a moment. **Apagar** (off), **Actualizar** (refresh) and the Liked Songs heart are there too.
+- Drag the bar along the edge to move it up or down, and switch it to the left edge in **Configuración**.
+- **Spyral's screen** shows what is playing and all your stations. Hold a finger on one to see what it is playing
+  without switching. **Editar** works like on the computer: paste a playlist link to add it.
+
+Keep in mind:
+
+- **Closing Spotify stops the music** (for example, swiping it away from recents), because the sound comes from Spotify.
+  Spyral notices and tunes in again within seconds. To avoid it, lock Spotify in recents (on Xiaomi: long-press its card
+  and tap the lock).
+- **Closing Spyral's screen does not turn the radio off:** the bar stays. To stop it completely use
+  **Configuración → Salir de Spyral**.
+- **Updating:** install the new `.apk` over the old one; your settings and stations are kept. If you installed a test
+  copy built from the source, uninstall it first (it is signed with another key). **Uninstalling** deletes everything
+  Spyral saved on the phone.
+- Private playlists play, but without their Spotify cover and name: those can only be read for public playlists.
+
 ## Privacy
 
-Spyral has no accounts, analytics or telemetry, and no server of its own.
+Spyral has no accounts, analytics or telemetry, and no server of its own. In both apps, **Configuración → Tus datos**
+shows the same as this section.
+
+**What Spyral never takes:** your password or email (you log in to Spotify, not to Spyral); what you type or do in other
+apps (on the computer it only reacts to its own keys; on the phone, only to touches on its bar); your files, photos,
+contacts, location, other playlists or history. Nothing goes to the author or to third parties: Spyral only talks to
+Spotify.
 
 | | |
 |---|---|
@@ -146,10 +226,12 @@ Spyral has no accounts, analytics or telemetry, and no server of its own.
 | **In Windows Credential Manager** | Your Soloist key and, if you turned it on, the Liked Songs permission. Never in a file |
 | **On the internet** | Only Spotify: Soloist plays the music, and Spyral asks Spotify for covers, whether there is a connection and, if you turned it on, Liked Songs |
 | **Keyboard** | Spyral reacts only to its own keys. It never stores or logs what you type |
+| **On your phone** | Settings, your Client ID, stations, songs and covers in Spyral's private folder, kept out of Android backups. The Spotify permission lasts an hour and lives only in memory. Liked Songs is always connected: Spyral asks whether each song is there and saves the current one when you tap the heart |
 
 To disconnect Liked Songs, use **Configuración → Me gusta → Desconectar**, or remove the access in your
 [Spotify account](https://www.spotify.com/account/apps/). The installer shows the full
-[user agreement and privacy policy](../src-tauri/terms.txt) (in Spanish) before installing.
+[user agreement and privacy policy](../src-tauri/terms.txt) (in Spanish) before installing; on Android it appears the
+first time you open Spyral.
 
 ## Development
 

@@ -8,9 +8,11 @@ import {
 } from "./likes";
 import { failureMessages } from "./messages";
 import { type Snapshot, watchRadio } from "./radio";
+import { NEVER, USES } from "./privacy";
 import {
   getSettings,
   openDashboard,
+  openTerms,
   pairAccount,
   type Settings as SettingsData,
   selectorKeyName,
@@ -137,6 +139,25 @@ export function Settings({ onBack }: { onBack: () => void }) {
         />
       </section>
 
+      <section>
+        <h2>Tus datos</h2>
+        <h3>Lo que Spyral usa</h3>
+        <ul className="data-list">
+          {USES.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <h3>Lo que nunca toma</h3>
+        <ul className="data-list never">
+          {NEVER.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <button type="button" className="link" onClick={() => void openTerms()}>
+          Leer el acuerdo de uso y privacidad completo
+        </button>
+      </section>
+
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -208,9 +229,18 @@ function Likes({
             En «Redirect URIs» escribe <code>http://127.0.0.1:8000/callback</code>{" "}
             y pulsa «Add».
           </li>
-          <li>Si pregunta qué API usarás, marca «Web API». Acepta los términos y guarda.</li>
-          <li>Copia el «Client ID» y pégalo aquí. El «Client secret» no hace falta.</li>
+          <li>
+            Marca «I understand and agree…» y pulsa «Save». Se abre la página de tu app.
+          </li>
+          <li>
+            Arriba, en «Client ID», copia el código de 32 letras y números y pégalo aquí. El «Client
+            secret» no hace falta.
+          </li>
         </ol>
+        <p className="hint">
+          ¿Ya creaste la app en el teléfono? Usa la misma: en su página pulsa «Edit», agrega la
+          dirección del paso 3 en «Redirect URIs» con «Add» y pulsa «Save».
+        </p>
         <div className="key-picker">
           <input
             type="text"

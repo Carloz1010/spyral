@@ -6,9 +6,11 @@ import com.spyral.app.store.CachedStation
 import com.spyral.app.store.StationConfig
 import com.spyral.app.store.Store
 
-/** One entry of a playlist as Spotify's catalog lists it (no duration). */
-/** `playable` is false for songs Spotify greys out (not available here); they keep their place in the order. */
-/** One entry of a playlist as Spotify lists it; `imageId` is the song cover's id for App Remote's ImagesApi. */
+/**
+ * One entry of a playlist as Spotify's catalog lists it (no duration). `playable` is false for songs Spotify
+ * greys out (not available here); they keep their place in the order. `imageId` is the song cover's id for
+ * App Remote's ImagesApi.
+ */
 data class CatalogItem(
     val uri: String,
     val title: String,
@@ -29,14 +31,27 @@ sealed interface Refresh {
     data object Unauthorized : Refresh
 }
 
+/** What Spyral supposes a song lasts until Spotify says (3:30, a common length). */
+const val ESTIMATED_MS = 210_000L
+
+private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+/** Time to compare this station with Spotify again. */
+private fun CachedStation.due(now: Long) = now - checkedAtMs >= DAY_MS
+
+/**
+ * Whether Spyral needs Spotify's hour-long pass now: some station of `stations` has songs with a guessed
+ * length and is about to be read again. Opening Spotify's sign-in screen for nothing is what this avoids.
+ */
+fun wantsWebPass(stations: List<String>, cache: Map<String, CachedStation>, now: Long, waitUntil: Long): Boolean =
+    // A station never read (or that cannot be read) waits for its first reading: asking now would not help it.
+    now >= waitUntil && stations.any { uri -> cache[uri]?.let { s -> s.due(now) && s.tracks.any { it.estimated } } == true }
+
 /**
  * The stations' songs: kept in the phone, compared with Spotify once a day (or on request).
  * Durations are asked only for songs never seen before, because the Web API limits how often
  * Spyral may ask. `wallNow` is the wall clock (System.currentTimeMillis).
  */
-/** What Spyral supposes a song lasts until Spotify says (3:30, a common length). */
-const val ESTIMATED_MS = 210_000L
-
 class Library(
     private val store: Store,
     private val catalog: Catalog,
@@ -55,7 +70,7 @@ class Library(
         var webState: Refresh = if (now < limitedUntilMs) Refresh.RateLimited(limitedUntilMs) else Refresh.Done
         for (station in stations) {
             val old = cache[station.uri]
-            if (!force && old != null && now - old.checkedAtMs < DAY_MS) continue
+            if (!force && old != null && !old.due(now)) continue
             // Null (unreadable) or empty (a bad answer) never erases songs saved before.
             val items = catalog.items(station.uri)?.takeIf { it.isNotEmpty() || old == null } ?: continue
             val songs = items.withIndex().filter { it.value.uri.startsWith("spotify:track:") && it.value.playable }
@@ -79,13 +94,11 @@ class Library(
     private fun askWeb(unknown: List<String>, token: String, now: Long): Refresh? =
         when (val answer = web.durations(unknown, token)) {
             is Durations.Ok -> {
-                if (answer.ms.isNotEmpty()) {
-                    durations.putAll(answer.ms)
-                    store.saveDurations(durations)
-                }
+                keep(answer.ms)
                 null
             }
             is Durations.RateLimited -> {
+                keep(answer.found)
                 limitedUntilMs = now + answer.retryAfterMs
                 store.saveWebWaitUntil(limitedUntilMs)
                 Refresh.RateLimited(limitedUntilMs)
@@ -94,6 +107,12 @@ class Library(
             Durations.Unauthorized -> Refresh.Unauthorized
             is Durations.Failed -> null
         }
+
+    private fun keep(ms: Map<String, Long>) {
+        if (ms.isEmpty()) return
+        durations.putAll(ms)
+        store.saveDurations(durations)
+    }
 
     /** Spotify said how long a song really lasts (it does when the song plays): keep it. */
     fun learn(uri: String, durationMs: Long) {
@@ -110,7 +129,6 @@ class Library(
     }
 
     private companion object {
-        const val DAY_MS = 24 * 60 * 60 * 1000L
         const val RETRY_ESTIMATED_MS = 6 * 60 * 60 * 1000L
     }
 }

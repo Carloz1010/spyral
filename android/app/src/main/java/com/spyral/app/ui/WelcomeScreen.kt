@@ -12,6 +12,7 @@ import android.widget.TextView
 interface WelcomeActions {
     fun copy(label: String, value: String)
     fun openDashboard()
+    fun share(text: String)
     fun saveClientId(id: String)
     fun askSpotify()
     fun allowOverlay()
@@ -106,17 +107,36 @@ class WelcomeScreen(private val ctx: Context, private val actions: WelcomeAction
 
     private fun clientStep(box: LinearLayout, info: WelcomeInfo) {
         box.addView(p.help(
-            "Spyral usa tu propia app del panel de Spotify. Crea una (o abre la tuya), elige «Android» y copia estos datos:",
+            "Spyral usa tu propia app gratuita del panel de Spotify para desarrolladores: así el permiso es tuyo y de nadie más. " +
+                "Se hace una sola vez, en unos 5 minutos.",
         ))
-        box.addView(copyRow("Paquete", info.packageName), p.wide().apply { topMargin = p.dp(8) })
-        info.sha1?.let { box.addView(copyRow("Huella SHA-1", it), p.wide()) }
-        box.addView(copyRow("Dirección de regreso", info.redirect), p.wide())
-        box.addView(p.pill("Abrir el panel de Spotify") { actions.openDashboard() }, buttonLp())
-        box.addView(p.help("Luego pega aquí el Client ID de esa app:"), p.wide().apply { topMargin = p.dp(14) })
+        val guide = dashboardGuide(info)
+        guide.forEachIndexed { i, step ->
+            box.addView(guideRow(i + 1, step.text), p.wide().apply { topMargin = p.dp(12) })
+            step.copies.forEach { (label, value) -> box.addView(copyRow(label, value), p.wide().apply { marginStart = p.dp(26) }) }
+            if (i == 0) {
+                box.addView(LinearLayout(ctx).apply {
+                    addView(p.pill("Abrir el panel") { actions.openDashboard() }, p.wrap())
+                    addView(p.pill("Enviar los datos") { actions.share(setupShareText(info)) }, p.wrap().apply { marginStart = p.dp(8) })
+                }, buttonLp().apply { marginStart = p.dp(26) })
+            }
+        }
         box.addView(clientField.also { (it.parent as? LinearLayout)?.removeView(it) }, p.wide().apply { topMargin = p.dp(6) })
         (clientProblem.parent as? LinearLayout)?.removeView(clientProblem)
         box.addView(clientProblem, p.wide().apply { topMargin = p.dp(6) })
         box.addView(p.pill("Guardar", main = true) { saveId() }, buttonLp())
+        box.addView(p.help(
+            "¿Ya tienes una app (por ejemplo, la de Spyral en el PC)? Úsala: haz solo los pasos 3 y 5, tocando «Edit» primero, y copia su Client ID.",
+        ), p.wide().apply { topMargin = p.dp(14) })
+    }
+
+    /** A numbered line of the dashboard guide. */
+    private fun guideRow(n: Int, text: String) = LinearLayout(ctx).apply {
+        addView(p.text(Brand.body(ctx, 600), 14f, Brand.RED).apply { this.text = "$n." }, LinearLayout.LayoutParams(p.dp(26), LinearLayout.LayoutParams.WRAP_CONTENT))
+        addView(p.text(Brand.body(ctx, 400), 14f, Brand.WHITE, lines = 8).apply {
+            this.text = text
+            setLineSpacing(0f, 1.2f)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
 
     private fun saveId() {

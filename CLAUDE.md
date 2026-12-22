@@ -22,6 +22,8 @@ App personal para Windows y Android: en Windows, mantener una tecla abre un sele
 - Controles: una barra lateral (rayita roja en el borde que se arrastra para abrir un menú con portadas). Nunca botones en los ajustes rápidos ni una segunda notificación visible: solo una notificación mínima y silenciosa del servicio.
 - Transición: pedir a Android un foco de audio breve para bajar solo a Spotify → pausa → saltar → pausa → ir al segundo → continuar → devolver el foco. Nunca tocar el volumen general del teléfono. Sin volumen dentro de Spyral.
 - Una tarea de Android termina cuando pasan `gradlew testDebugUnitTest`, `gradlew lintDebug` y `gradlew assembleDebug` (con `JAVA_HOME` en el jbr de Android Studio) y se probó en el teléfono.
+- Reparto en Android: APK firmado con la llave propia del usuario (`%USERPROFILE%\.spyral\spyral-release.jks`, alias `spyral`). Su ruta y contraseña van en `%USERPROFILE%\.gradle\gradle.properties` (`spyralStoreFile`, `spyralStorePassword`; la ruta con `/`, porque Gradle toma `\` como escape), nunca en el repositorio ni en el chat. R8 va desactivado (`optimization { enable = false }`): con él la copia firmada se cerraba al abrir. Perder la llave obliga a todos a desinstalar para actualizar: el usuario guarda una copia. `gradlew assembleRelease` crea `app-release.apk`; va en las Releases de GitHub con la etiqueta `android-vX.Y.Z`, subiendo `versionCode` y `versionName` cada vez.
+- El acuerdo (`src-tauri/terms.txt`) se copia a la app al construir. Spyral lo muestra la primera vez y otra vez cuando cambia su fecha «Última actualización»; nada se conecta a Spotify antes de «Acepto».
 
 ## Reglas de producto
 - Sin pausa, adelantar, atrasar ni saltar canción: solo cambiar de estación o apagar la radio.

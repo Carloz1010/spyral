@@ -54,4 +54,24 @@ class StationPicturesTest {
         p.get("spotify:playlist:a")
         assertEquals(2, decoded.size)
     }
+
+    @Test
+    fun picturesDecodedElsewhereAreUsedWithoutDecodingAgain() {
+        val f = cover("spotify:playlist:a")
+        f.setLastModified(1_000_000)
+        cover("spotify:playlist:b").setLastModified(1_000_000)
+        val p = pictures()
+        // The background thread decodes what is still missing; the screen then only reads the result.
+        val todo = p.missing(listOf("spotify:playlist:a", "spotify:playlist:b", "spotify:playlist:none"))
+        assertEquals(listOf("spotify:playlist:a", "spotify:playlist:b"), todo.map { it.uri })
+        val ready = todo.map { it to p.decodeOff(it) }
+        decoded.clear()
+        ready.forEach { (job, picture) -> p.put(job, picture) }
+        assertEquals("picture of a.img", p.get("spotify:playlist:a"))
+        assertEquals(0, decoded.size)
+        assertEquals(emptyList<Any>(), p.missing(listOf("spotify:playlist:a", "spotify:playlist:b")))
+        // A file that changed meanwhile is decoded again, not shown old.
+        f.setLastModified(2_000_000)
+        assertEquals(listOf("spotify:playlist:a"), p.missing(listOf("spotify:playlist:a")).map { it.uri })
+    }
 }

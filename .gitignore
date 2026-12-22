@@ -22,3 +22,6 @@ android/.idea/
 android/.kotlin/
 # Superpowers working notes.
 .superpowers/
+
+# Built Android copies (they go to GitHub Releases, not the repository)
+*.apk

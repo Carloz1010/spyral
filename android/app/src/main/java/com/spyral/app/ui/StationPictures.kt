@@ -7,7 +7,8 @@ import java.io.File
 /**
  * Station covers read from the phone, shared by the edge bar and Spyral's screen: each file is decoded
  * once per file date, and at most `max` pictures are kept (the least recently used goes first).
- * Main thread only.
+ * Main thread only, except `decodeOff`: the service decodes what is `missing` on its own thread and
+ * `put`s the results, so the screen and the bar never decode while they draw.
  */
 class StationPictures<T>(
     private val file: (String) -> File?,
@@ -26,6 +27,24 @@ class StationPictures<T>(
     }
 
     fun clear() = kept.clear()
+
+    /** A picture to decode away from the main thread: the file as it was dated when asked. */
+    class Job(val uri: String, val file: File, val date: Long)
+
+    /** The stations of `uris` whose picture is not decoded yet (or changed on the phone). Main thread. */
+    fun missing(uris: List<String>): List<Job> = uris.mapNotNull { uri ->
+        val f = file(uri) ?: return@mapNotNull null
+        val date = f.lastModified()
+        if (kept[uri]?.first == date) null else Job(uri, f, date)
+    }
+
+    /** Decodes a job's picture; any thread. */
+    fun decodeOff(job: Job): T? = decode(job.file)
+
+    /** Keeps a picture decoded elsewhere. Main thread. */
+    fun put(job: Job, picture: T?) {
+        kept[job.uri] = job.date to picture
+    }
 }
 
 /** Reads a picture no bigger than needed (a 640 px cover shown at about 90 dp). */

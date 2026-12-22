@@ -24,10 +24,6 @@ sealed interface Order {
     data object BarSide : Order
 }
 
-/**
- * Meeting point between screens and the background service: the Spotify pass (kept only in memory,
- * never written or logged), the latest snapshot, and the orders.
- */
 /** What Spyral's screen asks the running service for: things only the service can reach. Main thread. */
 interface ScreenLink {
     /** A song cover from Spotify; `done` runs on the main thread, with null if Spotify could not give it. */
@@ -40,6 +36,10 @@ interface ScreenLink {
     fun stationPicture(uri: String): Bitmap?
 }
 
+/**
+ * Meeting point between screens and the background service: the Spotify pass (kept only in memory,
+ * never written or logged), the latest snapshot, and the orders.
+ */
 object RadioHub {
     /** The Web API pass from Spotify's sign-in. It lasts about an hour. */
     @Volatile var token: String? = null
@@ -98,10 +98,15 @@ object RadioHub {
         snapshot = null
     }
 
+    private var lastLine = ""
+
     internal fun publish(s: Snapshot) {
         snapshot = s
-        // No secrets here: station, mode and song only, to measure the radio on the phone.
-        Log.i("Spyral", "${s.mode} station=${s.current} song=${s.playing?.name} at=${s.playing?.positionMs} problem=${s.problem}")
+        // No secrets here: station, mode and song only, to measure the radio on the phone. «Actualizar»
+        // publishes once per station with nothing new for the log: a line is written only when it changes.
+        val line = "${s.mode} station=${s.current} song=${s.playing?.name} at=${s.playing?.positionMs} problem=${s.problem}"
+        if (line != lastLine) Log.i("Spyral", line)
+        lastLine = line
         main.post { listeners.forEach { it(s) } }
     }
 }

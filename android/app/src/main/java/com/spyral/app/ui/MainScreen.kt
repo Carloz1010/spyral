@@ -93,6 +93,16 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
 
     val view: View = build()
 
+    /** False while another page (Configuración, the editor…) or nothing is on screen: no timer, no spin. */
+    private var active = true
+
+    /** This page came on screen (true) or left it (false). */
+    fun onScreen(on: Boolean) {
+        active = on
+        // Coming back, the radio may have moved on meanwhile: the latest snapshot, not the one left behind.
+        if (on) show(RadioHub.snapshot) else stop()
+    }
+
     fun show(s: Snapshot?) {
         last = s
         label.text = Estela.label(s)
@@ -103,7 +113,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
         val note = Estela.notice(s)
         notice.text = note ?: ""
         notice.visibility = if (note == null) View.INVISIBLE else View.VISIBLE
-        onAir.playing = s?.mode == Mode.PLAYING
+        onAir.playing = active && s?.mode == Mode.PLAYING
 
         val playing = s?.mode == Mode.PLAYING && s.playing != null
         likeRow.visibility = if (playing) View.VISIBLE else View.GONE
@@ -112,7 +122,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
         heart.contentDescription = if (s?.liked == true) "Ya está en tus Me gusta" else "Guardar en Me gusta"
         progress.visibility = if (playing) View.VISIBLE else View.INVISIBLE
         main.removeCallbacks(tick)
-        if (playing) main.post(tick)
+        if (playing && active) main.post(tick)
 
         drawCover(s)
         if (picturesWithoutLink && RadioHub.link != null) coversChanged()
@@ -135,6 +145,8 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
     fun stop() {
         main.removeCallbacksAndMessages(null)
         onAir.playing = false
+        // That also cancelled a TalkBack preview's closing: close it now.
+        previewing?.let(::hidePreview)
     }
 
     private fun drawCover(s: Snapshot?) {
@@ -148,7 +160,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
                     cover.setImageBitmap(have)
                 } else {
                     // Spyral's logo until this song's cover arrives.
-                    cover.setImageResource(R.mipmap.ic_launcher)
+                    cover.setImageResource(R.drawable.spyral_logo)
                     id?.let { askSongImage(it, coverGate) { bmp -> cover.setImageBitmap(bmp) } }
                 }
                 cover.contentDescription = "Portada de ${p.name}"
@@ -161,7 +173,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
             }
             else -> {
                 coverGate.want(null)
-                cover.setImageResource(R.mipmap.ic_launcher)
+                cover.setImageResource(R.drawable.spyral_logo)
                 cover.contentDescription = null
             }
         }
@@ -175,7 +187,8 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
             gate.answered(id, got = bmp != null)
             if (bmp == null) return@songImage
             songImages.put(id, bmp)
-            if (gate.accept(id)) draw(bmp)
+            // The answer can come after the screen went away: kept, drawn next time.
+            if (active && gate.accept(id)) draw(bmp)
         }
     }
 
@@ -221,7 +234,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
     private fun titleBar(): View = LinearLayout(ctx).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(48)
-        addView(ImageView(ctx).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(24), dp(24)))
+        addView(ImageView(ctx).apply { setImageResource(R.drawable.spyral_logo) }, LinearLayout.LayoutParams(dp(24), dp(24)))
         addView(text(Brand.body(ctx, 600), 17f, Brand.WHITE).apply { text = "Spyral" }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         addView(text(Brand.body(ctx, 600), 11f, Brand.RED).apply {
             text = "Beta"
@@ -244,7 +257,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
         gravity = Gravity.CENTER_VERTICAL
         cover = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setImageResource(R.mipmap.ic_launcher)
+            setImageResource(R.drawable.spyral_logo)
         }
         addView(cover, LinearLayout.LayoutParams(dp(COVER_DP), dp(COVER_DP)))
         val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -400,13 +413,25 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
             addView(name, wide().apply { topMargin = dp(4) })
             addView(note, wide())
             setOnClickListener { if (last?.available?.getOrElse(i) { false } == true) actions.tune(i) }
+            var touching = false
             setOnLongClickListener {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 showPreview(i)
+                // TalkBack's long press has no finger to lift: the preview closes by itself and is read aloud.
+                if (!touching) {
+                    main.postDelayed({ hidePreview(i) }, SPOKEN_PREVIEW_MS)
+                    main.postDelayed({ if (previewing == i) announceForAccessibility("${previewSong.text}, ${previewArtist.text}") }, 600)
+                }
                 true
             }
             setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) hidePreview(i)
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> touching = true
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        touching = false
+                        hidePreview(i)
+                    }
+                }
                 false
             }
         }
@@ -432,7 +457,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
             fillPreview(i, null)
             return
         }
-        link.nowOn(i) { t -> if (previewing == i) fillPreview(i, t) }
+        link.nowOn(i) { t -> if (active && previewing == i) fillPreview(i, t) }
     }
 
     private fun fillPreview(i: Int, t: Track?) {
@@ -572,5 +597,7 @@ class MainScreen(private val ctx: Context, private val actions: ScreenActions) {
         const val COLUMNS = 4
         const val SONG_IMAGES = 12
         const val TICK_MS = 500L
+        /** How long a preview opened by TalkBack stays (no finger is lifted to close it). */
+        const val SPOKEN_PREVIEW_MS = 5_000L
     }
 }

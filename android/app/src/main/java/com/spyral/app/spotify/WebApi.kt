@@ -10,7 +10,8 @@ data class HttpResult(val code: Int, val body: String, val retryAfterS: Long?)
 
 sealed interface Durations {
     data class Ok(val ms: Map<String, Long>) : Durations
-    data class RateLimited(val retryAfterMs: Long) : Durations
+    /** Spotify asks to wait; `found` is what it had already answered. */
+    data class RateLimited(val retryAfterMs: Long, val found: Map<String, Long> = emptyMap()) : Durations
     data object Offline : Durations
     data object Unauthorized : Durations
     data class Failed(val code: Int) : Durations
@@ -29,7 +30,7 @@ class WebApi(private val get: (url: String, token: String) -> HttpResult?) {
                 ?: return Durations.Offline
             when (answer.code) {
                 200 -> Unit
-                429 -> return Durations.RateLimited((answer.retryAfterS ?: 60) * 1000)
+                429 -> return Durations.RateLimited((answer.retryAfterS ?: 60) * 1000, found)
                 401 -> return Durations.Unauthorized
                 else -> return Durations.Failed(answer.code)
             }
@@ -59,6 +60,8 @@ fun httpGet(url: String, token: String?): HttpResult? = try {
     val code = c.responseCode
     val stream = if (code in 200..299) c.inputStream else c.errorStream
     val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+    // The answer's code only, never the pass: tells why a length stays guessed.
+    if (token != null) android.util.Log.i("Spyral", "web api: $code")
     HttpResult(code, body, c.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
 } catch (_: IOException) {
     null

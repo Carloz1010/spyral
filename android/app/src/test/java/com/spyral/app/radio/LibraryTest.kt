@@ -176,4 +176,48 @@ class LibraryTest {
         library().refresh(listOf(a), "tok", force = false)
         assertEquals(old, library().cached(a.uri))
     }
+
+    private fun cached(estimated: Boolean) =
+        CachedStation(listOf(Track("spotify:track:x", "X", "Y", 1000, 0, estimated = estimated)), 0)
+
+    @Test
+    fun spyralWantsThePassOnlyForSongsWithoutTheirRealLength() {
+        val known = mapOf(a.uri to cached(estimated = false), b.uri to cached(estimated = false))
+        assertEquals(false, wantsWebPass(listOf(a.uri, b.uri), known, now = day, waitUntil = 0))
+        val guessed = known + (b.uri to cached(estimated = true))
+        assertEquals(true, wantsWebPass(listOf(a.uri, b.uri), guessed, now = day, waitUntil = 0))
+        // A station never read (or unreadable) waits for its first reading: the pass would not help it.
+        assertEquals(false, wantsWebPass(listOf(a.uri, "spotify:playlist:new"), known, now = day, waitUntil = 0))
+        // A removed station's guesses do not count.
+        assertEquals(false, wantsWebPass(listOf(a.uri), guessed, now = day, waitUntil = 0))
+    }
+
+    @Test
+    fun whileSpotifyAsksToWaitThePassIsNotWanted() {
+        val guessed = mapOf(a.uri to cached(estimated = true))
+        assertEquals(false, wantsWebPass(listOf(a.uri), guessed, now = day, waitUntil = day + 1))
+        assertEquals(true, wantsWebPass(listOf(a.uri), guessed, now = day, waitUntil = day))
+    }
+
+    @Test
+    fun thePassIsWantedOnlyWhenTheStationIsReadAgain() {
+        // Read a moment ago: opening Spyral does not read it, so Spotify's screen would open for nothing.
+        val guessed = mapOf(a.uri to cached(estimated = true))
+        assertEquals(false, wantsWebPass(listOf(a.uri), guessed, now = day - 1, waitUntil = 0))
+        assertEquals(true, wantsWebPass(listOf(a.uri), guessed, now = day, waitUntil = 0))
+    }
+
+    @Test
+    fun lengthsThatArrivedBeforeSpotifyAskedToWaitAreKept() {
+        catalogs = mapOf(a.uri to (1..51).map { item("$it") })
+        var asked = 0
+        val web = WebApi { _, _ ->
+            asked++
+            if (asked == 1) HttpResult(200, """{"tracks":[{"id":"1","duration_ms":5000}]}""", null) else HttpResult(429, "", 30)
+        }
+        val lib = Library(store, Catalog { catalogs[it] }, web) { wall }
+        assertEquals(Refresh.RateLimited(wall + 30_000), lib.refresh(listOf(a), "tok", force = true))
+        assertEquals(5000L, lib.cached(a.uri).first().durationMs)
+        assertEquals(false, lib.cached(a.uri).first().estimated)
+    }
 }

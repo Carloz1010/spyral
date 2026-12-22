@@ -86,4 +86,17 @@ class StationDraftTest {
         d.add(st(41))
         assertEquals(MAX_STATIONS, d.stations.size)
     }
+
+    @Test
+    fun aPlaceholderNameTakesSpotifysOnceItIsKnown() {
+        val list = listOf(StationConfig("Rock", "spotify:playlist:a"), StationConfig(FALLBACK_NAME, "spotify:playlist:b"))
+        val titles = mapOf("spotify:playlist:a" to "Otro nombre", "spotify:playlist:b" to "Peaceful Piano")
+        // Only the placeholder changes: a name already given stays as it is.
+        assertEquals(
+            listOf(StationConfig("Rock", "spotify:playlist:a"), StationConfig("Peaceful Piano", "spotify:playlist:b")),
+            namedBySpotify(list) { titles[it] },
+        )
+        assertNull(namedBySpotify(list) { null })
+        assertNull(namedBySpotify(listOf(StationConfig("Rock", "spotify:playlist:a"))) { titles[it] })
+    }
 }

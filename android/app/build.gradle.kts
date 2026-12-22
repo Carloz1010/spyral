@@ -19,11 +19,28 @@ android {
         manifestPlaceholders["redirectHostName"] = "callback"
     }
 
+    // The release key lives outside the repository: its path and password come from the user's own
+    // ~/.gradle/gradle.properties. Without them a release build comes out unsigned.
+    val storeFile = providers.gradleProperty("spyralStoreFile").orNull
+    val storePassword = providers.gradleProperty("spyralStorePassword").orNull
+    signingConfigs {
+        if (storeFile != null && storePassword != null) {
+            create("spyral") {
+                this.storeFile = file(storeFile)
+                this.storePassword = storePassword
+                keyAlias = providers.gradleProperty("spyralKeyAlias").orNull ?: "spyral"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("spyral")?.let { signingConfig = it }
+            // Off: R8's package-scoped optimization made Kotlin's own classes inaccessible and the signed
+            // copy crashed at start (IllegalAccessError, seen on the phone 2026-12-21). Size is not a concern here.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
@@ -53,9 +70,30 @@ val copyStations = tasks.register<CopyStations>("copyStations") {
     source.set(rootProject.layout.projectDirectory.file("../stations.json"))
 }
 
+/** Copies the user agreement the PC installer shows, so Spyral on Android shows the very same text. */
+abstract class CopyTerms : DefaultTask() {
+    @get:InputFile
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.mkdirs()
+        source.get().asFile.copyTo(File(out, "terms.txt"), overwrite = true)
+    }
+}
+
+val copyTerms = tasks.register<CopyTerms>("copyTerms") {
+    source.set(rootProject.layout.projectDirectory.file("../src-tauri/terms.txt"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyStations, CopyStations::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyTerms, CopyTerms::outputDir)
     }
 }
 

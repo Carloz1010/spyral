@@ -163,3 +163,40 @@
   font-size: 0.85rem;
   text-align: center;
 }
+
+.settings h3 {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* «Tus datos»: a check for what Spyral uses, a cross for what it never takes. */
+.settings .data-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.settings .data-list li {
+  position: relative;
+  padding-left: 22px;
+}
+
+.settings .data-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: #ff3b5c;
+  font-weight: 700;
+}
+
+.settings .data-list.never li::before {
+  content: "✕";
+  color: var(--muted);
+}
+
+.settings section > .link {
+  justify-self: start;
+}

@@ -56,6 +56,23 @@ class StoreTest {
     }
 
     @Test
+    fun theAcceptedAgreementIsRememberedWithTheOtherSettings() {
+        val s = store()
+        assertNull(s.settings().acceptedTerms)
+        s.saveSettings(s.settings().copy(clientId = "x", acceptedTerms = "21 de diciembre de 2026"))
+        assertEquals("21 de diciembre de 2026", store().settings().acceptedTerms)
+        assertEquals("x", store().settings().clientId)
+    }
+
+    @Test
+    fun spotifysYesIsRemembered() {
+        val s = store()
+        assertEquals(false, s.settings().spotifyAllowed)
+        s.saveSettings(s.settings().copy(spotifyAllowed = true))
+        assertEquals(true, store().settings().spotifyAllowed)
+    }
+
+    @Test
     fun corruptFilesGiveDefaults() {
         for (name in listOf("stations.json", "playlists.json", "durations.json", "station.txt", "settings.json")) {
             File(tmp.root, name).writeText("{{ not json")

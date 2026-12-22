@@ -112,4 +112,13 @@ class CoverStoreTest {
         assertEquals(1, asked.size)
         assertArrayEquals(byteArrayOf(1, 2, 3), again.file(uri)!!.readBytes())
     }
+
+    @Test
+    fun thePlaylistNameIsKeptWithThePicture() {
+        answer = HttpResult(200, """{"title":"Peaceful Piano","thumbnail_url":"https://i.scdn.co/a"}""", null)
+        store().refresh(listOf(uri))
+        // Read back after a restart: a station added offline gets its real name from here.
+        assertEquals("Peaceful Piano", store().title(uri))
+        assertNull(store().title("spotify:playlist:other"))
+    }
 }

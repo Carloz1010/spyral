@@ -97,4 +97,24 @@ class TextsTest {
         assertEquals("Actualizar", Texts.refreshLabel(snap(Mode.PLAYING, 0)))
         assertEquals("Actualizando…", Texts.refreshLabel(snap(Mode.PLAYING, 0).copy(refreshing = true)))
     }
+
+    @Test
+    fun eachSignInRefusalSaysWhatToFix() {
+        // Closed without answering, or refused in Spotify: try again.
+        assertTrue(Texts.signInMessage("EMPTY", null).contains("Dar permiso a Spotify"))
+        assertTrue(Texts.signInMessage("ERROR", "access_denied").contains("rechazaste", ignoreCase = true))
+        // A Client ID Spotify does not know, or a missing return address, or the package and fingerprint.
+        assertTrue(Texts.signInMessage("ERROR", "INVALID_CLIENT: Invalid client").contains("Client ID"))
+        assertTrue(Texts.signInMessage("ERROR", "INVALID_CLIENT: Invalid redirect URI").contains("Redirect URIs"))
+        assertTrue(Texts.signInMessage("ERROR", "Invalid app fingerprint").contains("Android packages"))
+        // Anything else still shows Spotify's own words, to tell someone who helps.
+        assertTrue(Texts.signInMessage("ERROR", "SOMETHING_NEW").contains("SOMETHING_NEW"))
+    }
+
+    @Test
+    fun spotifyAskingToWaitNeverReplacesRadioOff() {
+        // A wait from Spotify stops nothing and passes by itself: the radio just says it is off.
+        val off = Snapshot(emptyList(), emptyList(), null, Mode.OFF, null, null, Problem.RATE_LIMITED)
+        assertEquals(Texts.OFF, Texts.insteadOfSong(off))
+    }
 }

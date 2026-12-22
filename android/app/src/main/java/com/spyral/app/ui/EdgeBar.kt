@@ -42,7 +42,7 @@ interface BarActions {
 }
 
 /**
- * The thin red bar on the right edge, over any app, and the menu it opens: the same radio as Spyral's
+ * The thin red bar on the right (or, from Configuración, left) edge, over any app, and the menu it opens: the same radio as Spyral's
  * screen, drawn like the PC strip. Lives inside the radio's service; every call is on the main thread.
  */
 @SuppressLint("ClickableViewAccessibility")
@@ -76,7 +76,12 @@ class EdgeBar(
     private var closedAt = 0L
 
     fun show() {
-        if (handle != null) return
+        // A bar whose removal failed (the permission was taken away meanwhile) may still be Android's:
+        // it comes back by itself when the permission does, so a second one is never added.
+        handle?.let { h ->
+            if (h.isAttachedToWindow) return
+            handle = null
+        }
         onLeft = store.settings().barLeft
         val line = View(ctx).apply {
             background = GradientDrawable().apply {
@@ -133,9 +138,12 @@ class EdgeBar(
 
     fun hide() {
         closeMenu(animate = false)
-        handle?.let { h -> safely("hide") { wm.removeView(h) } }
-        handle = null
-        handleLp = null
+        val h = handle ?: return
+        // Kept when Android refused the removal: `show` then knows that bar is still there.
+        if (safely("hide") { wm.removeView(h) } || !h.isAttachedToWindow) {
+            handle = null
+            handleLp = null
+        }
     }
 
     /** The phone turned or the screen changed size: keep the bar on screen. */

@@ -71,4 +71,54 @@ class WelcomeTest {
         assertEquals("1a2b…9z0y", shortId("1a2b3c4d5e6f7g8h9z0y"))
         assertEquals("abc", shortId("abc"))
     }
+
+    @Test
+    fun spotifysScreenOpensOnlyWhenSpyralNeedsIt() {
+        // The first time (or after a refusal or a new Client ID) Spotify must say yes once.
+        assertTrue(shouldAskSpotify(clientId = "id", allowedBefore = false, hasPass = false, wantsPass = false))
+        // Allowed before, nothing new to look up: no Spotify screen when Spyral opens.
+        assertFalse(shouldAskSpotify(clientId = "id", allowedBefore = true, hasPass = false, wantsPass = false))
+        // New songs need their real length, and the hour-long pass is gone.
+        assertTrue(shouldAskSpotify(clientId = "id", allowedBefore = true, hasPass = false, wantsPass = true))
+        assertFalse(shouldAskSpotify(clientId = "id", allowedBefore = true, hasPass = true, wantsPass = true))
+        assertFalse(shouldAskSpotify(clientId = "", allowedBefore = false, hasPass = false, wantsPass = true))
+    }
+
+    private val info = WelcomeInfo("com.spyral.app", "23:BE:FE:B1", "spyral://callback", "", null)
+
+    @Test
+    fun theGuideFollowsSpotifysPanelWordForWord() {
+        // The panel is in English: each step names its buttons and fields exactly as Spotify shows them.
+        val text = dashboardGuide(info).joinToString("\n") { it.text }
+        var from = 0
+        for (word in listOf("Create app", "App name", "App description", "Redirect URIs", "Add", "I understand and agree",
+            "Save", "Edit", "Android packages", "Package name", "Package SHA1 fingerprint", "Add", "Save", "Client ID")) {
+            val at = text.indexOf("«$word", from)
+            assertTrue("«$word» after $from", at >= 0)
+            from = at + 1
+        }
+    }
+
+    @Test
+    fun eachValueIsOfferedWhereThePanelAsksForIt() {
+        val guide = dashboardGuide(info)
+        val redirect = guide.indexOfFirst { step -> step.copies.any { it.second == "spyral://callback" } }
+        val packages = guide.indexOfFirst { step -> step.copies.map { it.second } == listOf("com.spyral.app", "23:BE:FE:B1") }
+        assertTrue(guide[redirect].text.contains("Redirect URIs"))
+        assertTrue(guide[packages].text.contains("Android packages"))
+    }
+
+    @Test
+    fun withoutAFingerprintThePackageStepSaysSo() {
+        val step = dashboardGuide(info.copy(sha1 = null)).first { it.text.contains("Android packages") }
+        assertEquals(listOf("com.spyral.app"), step.copies.map { it.second })
+    }
+
+    @Test
+    fun theSharedTextCarriesEveryValueForTheComputer() {
+        val text = setupShareText(info)
+        for (v in listOf("https://developer.spotify.com/dashboard", "spyral://callback", "com.spyral.app", "23:BE:FE:B1")) {
+            assertTrue(v, text.contains(v))
+        }
+    }
 }

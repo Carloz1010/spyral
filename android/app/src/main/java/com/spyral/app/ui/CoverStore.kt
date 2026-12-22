@@ -23,7 +23,7 @@ class CoverStore(
     private val bytes: (url: String) -> ByteArray?,
     private val wallNow: () -> Long,
 ) {
-    private class Item(var url: String?, var checked: Long)
+    private class Item(var url: String?, var checked: Long, var title: String? = null)
 
     private val pictures = File(dir, "covers")
     private val stateFile = File(dir, "covers.json")
@@ -33,6 +33,9 @@ class CoverStore(
     init {
         load()
     }
+
+    /** The playlist's name as oEmbed last gave it, or null when it never answered (offline, private). */
+    fun title(playlistUri: String): String? = idOf(playlistUri)?.let { items[it]?.title }
 
     /** The saved picture of a station, or null when there is none yet. */
     fun file(playlistUri: String): File? = pictureFile(playlistUri).takeIf { it.isFile }
@@ -57,6 +60,7 @@ class CoverStore(
             }
             val mine = item ?: Item(null, 0).also { items[id] = it }
             mine.checked = now
+            answer?.takeIf { it.code == 200 }?.let { oembedTitle(it.body) }?.let { mine.title = it }
             val url = answer?.takeIf { it.code == 200 }?.let { thumbnailOf(it.body) }
             if (url != null && !(url == mine.url && hasPicture)) {
                 val data = bytes(url)
@@ -103,7 +107,8 @@ class CoverStore(
             val o = e.asJsonObject
             val url = o.get("url")?.takeIf { it.isJsonPrimitive }?.asString
             val checked = o.get("checked")?.takeIf { it.isJsonPrimitive }?.asLong ?: 0
-            items[id] = Item(url, checked)
+            val title = o.get("title")?.takeIf { it.isJsonPrimitive }?.asString
+            items[id] = Item(url, checked, title)
         }
     }
 
@@ -114,6 +119,7 @@ class CoverStore(
         for ((id, item) in items) {
             list.add(id, JsonObject().apply {
                 item.url?.let { addProperty("url", it) }
+                item.title?.let { addProperty("title", it) }
                 addProperty("checked", item.checked)
             })
         }
