@@ -187,7 +187,7 @@ Already have an app (for example, the Liked Songs one on the computer)? Open it,
 
 Tap **Dar permiso a Spotify** and accept on Spotify's screen. After that it rarely comes back: only briefly when
 Spyral needs the lengths of new songs. Then allow **Display over
-other apps** (that is the side bar) and notifications. On Xiaomi phones set Spyral's battery to **No restrictions** so
+other apps** (that is the side bar; Android shows its own notice about it). On Xiaomi phones set Spyral's battery to **No restrictions** so
 the radio keeps playing with the screen off.
 
 ### How to use it
@@ -195,6 +195,8 @@ the radio keeps playing with the screen off.
 - **The red bar:** drag it inwards (or tap it) to open the menu. Swipe the covers; the station you leave in the center
   plays after a moment. **Apagar** (off), **Actualizar** (refresh) and the Liked Songs heart are there too.
 - Drag the bar along the edge to move it up or down, and switch it to the left edge in **Configuración**.
+- **To remove the bar**, drag it down and drop it on the **X**. The music goes on, and the bar returns when you open
+  Spyral.
 - **Spyral's screen** shows what is playing and all your stations. Hold a finger on one to see what it is playing
   without switching. **Editar** works like on the computer: paste a playlist link to add it.
 
@@ -203,8 +205,8 @@ Keep in mind:
 - **Closing Spotify stops the music** (for example, swiping it away from recents), because the sound comes from Spotify.
   Spyral notices and tunes in again within seconds. To avoid it, lock Spotify in recents (on Xiaomi: long-press its card
   and tap the lock).
-- **Closing Spyral's screen does not turn the radio off:** the bar stays. To stop it completely use
-  **Configuración → Salir de Spyral**.
+- **Closing Spyral's screen does not turn the radio off:** the bar stays. To stop it completely tap
+  **Salir** (exit) in the bar's menu.
 - **Updating:** install the new `.apk` over the old one; your settings and stations are kept. If you installed a test
   copy built from the source, uninstall it first (it is signed with another key). **Uninstalling** deletes everything
   Spyral saved on the phone.

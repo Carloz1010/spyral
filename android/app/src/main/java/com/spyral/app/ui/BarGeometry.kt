@@ -4,6 +4,7 @@ import com.spyral.app.radio.Mode
 import com.spyral.app.radio.Snapshot
 import com.spyral.app.spotify.Problem
 import com.spyral.app.store.StationConfig
+import kotlin.math.hypot
 
 /**
  * Where the edge bar sits, in pixels from the top: the saved height, kept inside the screen (after a
@@ -44,3 +45,13 @@ fun inward(downX: Float, x: Float, left: Boolean): Float = if (left) x - downX e
 
 /** Where the menu starts its short slide: just outside its own edge. */
 fun slideFrom(distance: Float, left: Boolean): Float = if (left) -distance else distance
+
+/** How far the bar leaves its edge while it is dragged: the finger's way inward, once past a small `slack`. */
+fun dragOut(inward: Float, slack: Int): Int = (inward - slack).toInt().coerceAtLeast(0)
+
+/** True when the finger is on the X (a circle around its center) that removes the bar. */
+fun onTarget(x: Float, y: Float, centerX: Float, centerY: Float, radius: Float): Boolean =
+    hypot(x - centerX, y - centerY) <= radius
+
+/** Without the bar the music goes on; with the radio off there is nothing left to keep Spyral open for. */
+fun quitsWithoutBar(mode: Mode?): Boolean = mode == null || mode == Mode.OFF

@@ -3,14 +3,13 @@ package com.spyral.app.ui
 import java.security.MessageDigest
 
 /** The welcome's steps, in the order they are shown. */
-enum class Step { CLIENT_ID, SPOTIFY, OVERLAY, NOTIFICATIONS, BATTERY }
+enum class Step { CLIENT_ID, SPOTIFY, OVERLAY, BATTERY }
 
 /** What the phone and Spotify say now. `xiaomi`: the battery advice is shown (it cannot be checked). */
 data class SetupState(
     val clientId: Boolean,
     val spotify: Boolean,
     val overlay: Boolean,
-    val notifications: Boolean,
     val xiaomi: Boolean,
 )
 
@@ -25,7 +24,6 @@ fun missing(s: SetupState): List<Step> = buildList {
     // Without a Client ID there is nothing to ask Spotify for yet.
     if (!s.clientId || !s.spotify) add(Step.SPOTIFY)
     if (!s.overlay) add(Step.OVERLAY)
-    if (!s.notifications) add(Step.NOTIFICATIONS)
     if (s.xiaomi) add(Step.BATTERY)
 }
 

@@ -1,6 +1,5 @@
 package com.spyral.app
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -22,7 +21,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -107,6 +105,9 @@ class MainActivity : ComponentActivity() {
     private var askingForPass = false
     private val coversListener: () -> Unit = { screen.coversChanged() }
 
+    /** «Salir» in the bar's menu closes this screen too: opened again, Spyral starts from the beginning. */
+    private val quitListener: () -> Unit = { finish() }
+
     private val backToRadio = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = when (page) {
             Page.WELCOME, Page.READING -> showSettings()
@@ -143,14 +144,6 @@ class MainActivity : ComponentActivity() {
         if (page == Page.WELCOME) showWelcome()
     }
 
-    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        // Refused for good, Android no longer asks: its settings page is the only way left.
-        if (!granted && Build.VERSION.SDK_INT >= 33 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-            openAppSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-        }
-        if (page == Page.WELCOME) showWelcome()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         // Graphite under the status and navigation bars too, with light icons on it, on every Android version.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -163,6 +156,7 @@ class MainActivity : ComponentActivity() {
         val termsText = assets.open("terms.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
         termsDate = termsVersion(termsText)
         terms = TermsScreen(this, termsText, termsActions())
+        RadioHub.quitListeners += quitListener
         host = FrameLayout(this).apply { setBackgroundColor(Brand.GRAPHITE) }
         // Android draws Spyral under the status and navigation bars: keep the content clear of them.
         ViewCompat.setOnApplyWindowInsetsListener(host) { v, insets ->
@@ -220,6 +214,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        RadioHub.quitListeners -= quitListener
         network.shutdownNow()
         super.onDestroy()
     }
@@ -330,7 +325,6 @@ class MainActivity : ComponentActivity() {
         clientId = store.settings().clientId.isNotBlank(),
         spotify = spotifyProblem() == null,
         overlay = Settings.canDrawOverlays(this),
-        notifications = NotificationManagerCompat.from(this).areNotificationsEnabled(),
         xiaomi = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true),
     )
 
@@ -376,19 +370,6 @@ class MainActivity : ComponentActivity() {
 
     private fun allowOverlay() {
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
-    }
-
-    private fun openAppSettings(action: String) {
-        val intent = if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
-            Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-        } else {
-            Intent(action, "package:$packageName".toUri())
-        }
-        try {
-            startActivity(intent)
-        } catch (_: android.content.ActivityNotFoundException) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
-        }
     }
 
     // ---- Actions ----
@@ -516,15 +497,8 @@ class MainActivity : ComponentActivity() {
         override fun askSpotify() = this@MainActivity.askSpotify()
         override fun allowOverlay() = this@MainActivity.allowOverlay()
 
-        override fun allowNotifications() {
-            if (Build.VERSION.SDK_INT >= 33) {
-                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                openAppSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            }
-        }
-
-        override fun openBatterySettings() = openAppSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        override fun openBatterySettings() =
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
 
         override fun check() {
             // Spotify may have changed meanwhile (installed, Premium now): the radio asks it again.

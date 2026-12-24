@@ -24,13 +24,25 @@ class AppRemotePlayer : Player {
     /** The song sounding when the last command was sent, to tell a real arrival from a late old event. */
     private var trackAtCommand: String? = null
 
+    @Volatile private var resting = false
+
     override var onState: ((PlayState) -> Unit)? = null
 
+    override fun resting() = resting
+
+    /** Lets go of Spotify, which keeps playing: the last state stays, so the screens still know the song. */
+    fun rest() {
+        resting = true
+        remote = null
+    }
+
     fun attach(r: SpotifyAppRemote?) {
+        val rested = resting && r != null
         remote = r
+        resting = false
         // States from an older link are not to be trusted after a reconnection.
         synchronized(lock) {
-            latest = null
+            if (!rested) latest = null
             attachedAt = SystemClock.elapsedRealtime()
         }
         r ?: return

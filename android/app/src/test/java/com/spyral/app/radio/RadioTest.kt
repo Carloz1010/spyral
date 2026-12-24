@@ -62,6 +62,8 @@ class RadioTest {
             PlayState(uri, uri, "x", null, realDurations[uri] ?: 0, pos, paused, atMs)
 
         override fun connected() = connected
+        var isResting = false
+        override fun resting() = isResting
 
         /** How far Spotify really fell behind without saying so (it stalled loading); seen on the next fresh read. */
         var stallMs = 0L
@@ -776,5 +778,97 @@ class RadioTest {
         player.current = player.at("spotify:track:other", 0, false)
         radio.useStations(store.stations())
         assertEquals(null, last?.liked)
+    }
+
+    @Test
+    fun aSpotifyThatWakesUpAfterBothTriesStillStartsTheRadio() {
+        // Closed for two days, Spotify took 15 s: both tries were over when the song finally started.
+        store.saveLastStation(a)
+        player.refusals = 2
+        radio.start(playLast = true)
+        assertEquals(Mode.OFF, last?.mode)
+        player.emit(songs("a")[0].uri, paused = false)
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(0, last?.current)
+    }
+
+    @Test
+    fun turnedOffWhileSpotifyWakesUpTheRadioStaysOff() {
+        store.saveLastStation(a)
+        player.refusals = 2
+        radio.start(playLast = true)
+        radio.turnOff()
+        player.emit(songs("a")[0].uri, paused = false)
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    /** Tunes station 0 and lets go of Spotify while its first song plays. */
+    private fun tuneAndRest(): Timeline {
+        tuneKnown()
+        player.isResting = true
+        calls.clear()
+        return timeline(0)
+    }
+
+    private fun back(state: PlayState?) {
+        player.isResting = false
+        player.fresh = state
+        radio.reconnected(rested = true)
+    }
+
+    @Test
+    fun withoutALinkTheSongEndWaitsForIt() {
+        tuneAndRest()
+        clock += 200_000
+        radio.onTick()
+        assertEquals(emptyList<String>(), calls)
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(true, last?.available?.get(0))
+    }
+
+    @Test
+    fun backFromRestTheSameSongIsNotTouchedEvenIfItFellBehind() {
+        val tl = tuneAndRest()
+        clock += 60_000
+        back(player.at(tl.track(0).uri, 55_000, paused = false))
+        assertEquals(listOf("waitForFreshState"), calls)
+        assertEquals(Mode.PLAYING, last?.mode)
+    }
+
+    @Test
+    fun pausedWhileRestingTurnsOffAndWaitsForThePlay() {
+        val tl = tuneAndRest()
+        clock += 60_000
+        back(player.at(tl.track(0).uri, 55_000, paused = true))
+        assertEquals(Mode.OFF, last?.mode)
+        assertEquals(true, last?.waiting)
+        player.emit(tl.track(0).uri, paused = false)
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(false, last?.waiting)
+    }
+
+    @Test
+    fun anotherSongChosenWhileRestingIsRespected() {
+        tuneAndRest()
+        clock += 60_000
+        back(player.at("spotify:track:other", 5_000, paused = false))
+        assertEquals(Mode.OFF, last?.mode)
+    }
+
+    @Test
+    fun ifTheLinkCameLateAndSpotifyMovedOnTheStationGoesOn() {
+        val tl = tuneAndRest()
+        clock += tl.track(0).durationMs
+        back(player.at("spotify:track:autoplay", 3_000, paused = false))
+        assertEquals(Mode.PLAYING, last?.mode)
+        assertEquals(0, last?.current)
+    }
+
+    @Test
+    fun ifTheLinkCameLateAndSpotifyStoppedTheStationGoesOn() {
+        val tl = tuneAndRest()
+        clock += tl.track(0).durationMs
+        back(player.at(tl.track(0).uri, 0, paused = true))
+        assertEquals(Mode.PLAYING, last?.mode)
     }
 }

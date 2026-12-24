@@ -20,6 +20,9 @@ enum class Problem { NO_CLIENT_ID, NOT_INSTALLED, NO_PREMIUM, NO_PERMISSION, OFF
  * and returns false / null when it failed or Spotify is not connected.
  */
 interface Player {
+    /** True while Spyral let go of Spotify on purpose, in the middle of a song (see `needsLink`). */
+    fun resting(): Boolean = false
+
     /**
      * Shuffle and repeat off. With songs played on their own, "repeat" would replay the same song if a jump
      * came late; without it Spotify moves to another song, which Spyral notices and corrects.

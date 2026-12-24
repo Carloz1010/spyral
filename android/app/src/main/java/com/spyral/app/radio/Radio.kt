@@ -22,6 +22,8 @@ data class Snapshot(
     val problem: Problem?,
     /** True while «Actualizar» compares the stations with Spotify. */
     val refreshing: Boolean = false,
+    /** Off, but the station comes back by itself when Spotify plays again (a call ended, the person pressed play). */
+    val waiting: Boolean = false,
 )
 
 /**
@@ -65,7 +67,8 @@ class Radio(
     /** The song `liked` answers for: the heart is shown only next to that song. */
     private var likedFor: String? = null
     private var problem: Problem? = null
-    private var crossfadeMs = 0L
+    @Volatile var crossfadeMs = 0L
+        private set
 
     /** The station that was playing when something outside Spyral paused Spotify (a call, an assistant, the card). */
     private var pausedStation: Int? = null
@@ -83,6 +86,11 @@ class Radio(
         tuneNow(i)
         // A Spotify that was closed takes a few seconds to wake up and may miss the first song: once more.
         if (mode == Mode.OFF && !spotifyReady && problem == null) tuneNow(i)
+        // Closed for days it can take longer than both tries: when its song finally sounds, the radio takes it from there.
+        if (mode == Mode.OFF && !spotifyReady && problem == null) {
+            pausedStation = i
+            publish()
+        }
     }
 
     fun tune(station: Int) = run { tuneNow(station) }
@@ -180,7 +188,7 @@ class Radio(
     /** Called about every 200 ms while playing: jumps to the station's next song as the current one ends. */
     fun onTick() = run {
         // Without the link a jump cannot work; reconnected() puts the station back in step.
-        if (mode != Mode.PLAYING || problem == Problem.LOST) return@run
+        if (mode != Mode.PLAYING || problem == Problem.LOST || player.resting()) return@run
         val tl = currentTimeline() ?: return@run
         val t = now()
         // What is heard is Spotify's position (it can fall behind the clock while loading); the clock is the fallback.
@@ -220,8 +228,10 @@ class Radio(
      * (Spyral never fights back); the station's own songs out of step are tuned again. When the link
      * dropped while music played, a stopped or empty Spotify means Spotify was closed: the station
      * comes back by itself (user's choice, 2026-12-21). A pause seen before the drop already turned it Off.
+     * `rested`: Spyral had let go on purpose. Then the station's own song is left alone, and if the link came
+     * back after the song's end, whatever Spotify did next was not the person.
      */
-    fun reconnected() = run {
+    fun reconnected(rested: Boolean = false) = run {
         if (problem == Problem.LOST) problem = null
         val closed = lostWhilePlaying
         lostWhilePlaying = false
@@ -229,13 +239,16 @@ class Radio(
         val tl = currentTimeline()
         if (mode != Mode.PLAYING || i == null || tl == null) return@run publish()
         val s = player.waitForFreshState(3_000) ?: return@run if (closed) tuneNow(i) else publish()
+        val songOver = rested && tl.at(now()).index != soundingIndex
         when {
-            s.paused && closed -> return@run tuneNow(i)
+            s.paused && (closed || songOver) -> return@run tuneNow(i)
             s.paused -> {
                 mode = Mode.OFF
                 pausedStation = i
                 current = null
             }
+            rested && s.trackUri == tl.track(soundingIndex).uri -> Unit
+            songOver -> return@run tuneNow(i)
             tl.tracks.none { it.uri == s.trackUri } -> {
                 mode = Mode.OFF
                 current = null
@@ -500,6 +513,7 @@ class Radio(
                 liked = liked.takeIf { mode == Mode.PLAYING && state != null && state.trackUri == likedFor },
                 problem = problem,
                 refreshing = refreshing,
+                waiting = mode == Mode.OFF && pausedStation != null,
             ),
         )
     }

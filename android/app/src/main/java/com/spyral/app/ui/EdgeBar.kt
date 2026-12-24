@@ -14,6 +14,7 @@ import android.text.TextUtils
 import android.util.Log
 import android.util.LruCache
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +39,15 @@ interface BarActions {
     fun off()
     fun refresh()
     fun like()
+
+    /** «Salir»: the radio off and Spyral closed. */
+    fun quit()
+
+    /** The menu opened: the radio needs Spotify at hand. */
+    fun opened()
+
+    /** The bar was dropped on the X. */
+    fun removed()
     fun songImage(imageId: String, done: (Bitmap?) -> Unit)
 }
 
@@ -62,6 +72,10 @@ class EdgeBar(
     private var onLeft = false
     private var handleLp: WindowManager.LayoutParams? = null
     private var menu: Menu? = null
+
+    /** The X at the bottom, only while the bar is being dragged. */
+    private var target: ImageView? = null
+    private var onX = false
     private var last: Snapshot? = null
 
     /** Song covers, by Spotify's image id: each one is asked once, as soon as its song starts. */
@@ -119,14 +133,18 @@ class EdgeBar(
                         gesture = 1
                     }
                     if (gesture == 1) {
+                        showTarget()
+                        aim(e.rawX, e.rawY)
+                        lp.x = dragOut(dx, dp(12))
                         lp.y = clampBarY(startY + dy.toInt(), screenHeight(), dp(HANDLE_DP))
                         safely("move") { wm.updateViewLayout(box, lp) }
                     }
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (gesture == 1) store.saveBarY(lp.y)
+                    if (gesture == 1) dropped(box, lp, close = onX)
                     if (gesture == 0 && SystemClock.uptimeMillis() - closedAt > REOPEN_GUARD_MS) openMenu()
                 }
+                MotionEvent.ACTION_CANCEL -> if (gesture == 1) dropped(box, lp, close = false)
             }
             true
         }
@@ -136,7 +154,65 @@ class EdgeBar(
         }
     }
 
+    /** The finger let go of the bar: on the X it goes away, anywhere else it returns to its edge at that height. */
+    private fun dropped(box: View, lp: WindowManager.LayoutParams, close: Boolean) {
+        hideTarget()
+        if (close) {
+            hide()
+            actions.removed()
+            return
+        }
+        store.saveBarY(lp.y)
+        lp.x = 0
+        safely("move") { wm.updateViewLayout(box, lp) }
+    }
+
+    private fun showTarget() {
+        if (target != null) return
+        onX = false
+        val x = ImageView(ctx).apply {
+            setImageResource(R.drawable.close)
+            val pad = dp(20)
+            setPadding(pad, pad, pad, pad)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Brand.GRAPHITE)
+                setStroke(dp(2), Brand.WHITE)
+            }
+        }
+        // Room around the circle, so it can grow without being cut.
+        val box = FrameLayout(ctx).apply { addView(x, FrameLayout.LayoutParams(dp(X_DP), dp(X_DP), Gravity.CENTER)) }
+        val lp = overlayParams(dp(X_DP + 32), dp(X_DP + 32), WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(40)
+        }
+        if (safely("target") { wm.addView(box, lp) }) target = x
+    }
+
+    /** The X turns red, grows and gives a small buzz while letting go would remove the bar. */
+    private fun aim(fingerX: Float, fingerY: Float) {
+        val x = target?.takeIf { it.width > 0 } ?: return
+        val box = x.parent as View
+        val at = IntArray(2)
+        box.getLocationOnScreen(at)
+        val now = onTarget(fingerX, fingerY, at[0] + box.width / 2f, at[1] + box.height / 2f, dp(X_REACH_DP).toFloat())
+        if (now == onX) return
+        onX = now
+        (x.background as GradientDrawable).setColor(if (now) Brand.RED else Brand.GRAPHITE)
+        val size = if (now) 1.3f else 1f
+        if (animationsOn()) x.animate().scaleX(size).scaleY(size).setDuration(120).start() else { x.scaleX = size; x.scaleY = size }
+        if (now) x.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    private fun hideTarget() {
+        val x = target ?: return
+        target = null
+        onX = false
+        safely("close") { wm.removeView(x.parent as View) }
+    }
+
     fun hide() {
+        hideTarget()
         closeMenu(animate = false)
         val h = handle ?: return
         // Kept when Android refused the removal: `show` then knows that bar is still there.
@@ -150,6 +226,8 @@ class EdgeBar(
     fun screenChanged() {
         val h = handle ?: return
         val lp = handleLp ?: return
+        hideTarget()
+        lp.x = 0
         lp.y = clampBarY(store.barY(), screenHeight(), dp(HANDLE_DP))
         safely("rotate") { wm.updateViewLayout(h, lp) }
         closeMenu(animate = false)
@@ -161,6 +239,8 @@ class EdgeBar(
         s.playing?.imageId?.let { fetchSongImage(it) }
         menu?.draw(s)
     }
+
+    val menuOpen get() = menu != null
 
     fun coversChanged() {
         menu?.let { m -> last?.let { m.drawReel(it, animateFrom = null) } }
@@ -202,6 +282,7 @@ class EdgeBar(
         }
         if (!safely("menu") { wm.addView(m.root, lp) }) return
         menu = m
+        actions.opened()
         if (animationsOn()) {
             m.root.alpha = 0f
             m.root.translationX = slideFrom(dp(SLIDE_DP).toFloat(), onLeft)
@@ -272,6 +353,7 @@ class EdgeBar(
         }
         private val offButton = button("Apagar", R.drawable.power) { actions.off() }
         private val refreshButton = button("Actualizar", R.drawable.refresh) { if (last?.refreshing != true) actions.refresh() }
+        private val quitButton = button("Salir", R.drawable.close) { actions.quit() }
         private var shownImage: String? = null
         private var reelView: FrameLayout? = null
 
@@ -307,12 +389,13 @@ class EdgeBar(
             root.addView(stateLine)
             root.addView(songRow(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(SONG_ROW_DP)).apply { topMargin = dp(12) })
             root.addView(View(ctx).apply { setBackgroundColor(Brand.LINE) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(10) })
-            // Both buttons the same: drawn icon, same text, centered on one line.
+            // The three buttons the same: drawn icon, same text, centered on one line.
             root.addView(LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER
                 isBaselineAligned = false
                 addView(offButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_VERTICAL })
                 addView(refreshButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_VERTICAL })
+                addView(quitButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_VERTICAL })
             })
             drawReel(first, animateFrom = null)
             draw(first)
@@ -504,7 +587,7 @@ class EdgeBar(
             // Without the font's extra top and bottom space, the text sits level with the icon.
             includeFontPadding = false
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { tap() }
         }
     }
@@ -578,7 +661,7 @@ class EdgeBar(
         true
     } catch (e: RuntimeException) {
         Log.w("Spyral", "edge bar $what failed: ${e.javaClass.simpleName}")
-        if (what != "hide" && what != "close") {
+        if (what != "hide" && what != "close" && what != "target") {
             handle = null
             handleLp = null
             menu = null
@@ -591,6 +674,10 @@ class EdgeBar(
         const val HANDLE_DP = 64
         const val BIG_DP = 72
         const val GAP_DP = 8
+        const val X_DP = 60
+
+        /** How near the middle of the X the finger must be. */
+        const val X_REACH_DP = 56
         const val SLOTS = 7
         const val ANIM_MS = 240L
         const val SONG_ROW_DP = 58

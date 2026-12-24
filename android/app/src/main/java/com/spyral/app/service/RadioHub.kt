@@ -63,6 +63,9 @@ object RadioHub {
     /** Called on the main thread with every new snapshot. */
     val listeners: MutableSet<(Snapshot) -> Unit> = CopyOnWriteArraySet()
 
+    /** Called on the main thread when Spyral closes («Salir»): an open screen closes with it. */
+    val quitListeners: MutableSet<() -> Unit> = CopyOnWriteArraySet()
+
     private val main = Handler(Looper.getMainLooper())
 
     /** The pass, if it still has more than a minute left. */

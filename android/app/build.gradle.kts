@@ -12,8 +12,8 @@ android {
         applicationId = "com.spyral.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-beta"
+        versionCode = 2
+        versionName = "0.1.1-beta"
         // Spotify's sign-in piece answers on spyral://callback.
         manifestPlaceholders["redirectSchemeName"] = "spyral"
         manifestPlaceholders["redirectHostName"] = "callback"

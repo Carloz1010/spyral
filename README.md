@@ -200,7 +200,7 @@ nombres entre «» son los que verás.
 
 Toca **Dar permiso a Spotify** y acepta en la pantalla de Spotify. Después casi nunca vuelve: solo un momento
 cuando Spyral necesita leer las duraciones de canciones nuevas. Luego permite **Mostrar sobre
-otras apps** (es la barra lateral) y las notificaciones. En Xiaomi pon la batería de Spyral en **Sin restricciones**
+otras apps** (es la barra lateral; Android lo avisa con una notificación suya). En Xiaomi pon la batería de Spyral en **Sin restricciones**
 para que la radio no se corte con la pantalla apagada.
 
 ### Cómo se usa
@@ -209,6 +209,8 @@ para que la radio no se corte con la pantalla apagada.
   dejes en el centro suena al quedarte un momento. Ahí también están **Apagar**, **Actualizar** y el corazón de
   **Me gusta**.
 - La rayita se sube o baja arrastrándola por el borde, y en **Configuración** puedes pasarla al borde izquierdo.
+- **Para quitar la rayita**, arrástrala hacia abajo y suéltala en la **X**. La música sigue, y la rayita vuelve al abrir
+  Spyral.
 - **La pantalla de Spyral** muestra lo que suena y todas tus estaciones. Mantén el dedo sobre una para ver qué suena ahí
   sin cambiarte. **Editar** funciona como en el PC: pega el enlace de una playlist para agregarla.
 
@@ -217,8 +219,8 @@ Ten en cuenta:
 - **Cerrar Spotify corta la música** (por ejemplo, quitándolo de recientes), porque el sonido sale de Spotify. Spyral lo
   nota y en unos segundos vuelve a sintonizar. Para evitarlo, fija Spotify en recientes (en Xiaomi: mantén presionada
   su tarjeta y toca el candado).
-- **Cerrar la pantalla de Spyral no apaga la radio:** la rayita sigue ahí. Para apagarla del todo usa
-  **Configuración → Salir de Spyral**.
+- **Cerrar la pantalla de Spyral no apaga la radio:** la rayita sigue ahí. Para apagarla del todo toca
+  **Salir** en el menú de la rayita.
 - **Actualizar:** instala el `.apk` nuevo encima; tus ajustes y estaciones se conservan. Si tenías una copia de prueba
   instalada desde el código, desinstálala primero (está firmada con otra llave). **Desinstalar** borra todo lo que
   Spyral guardó en el teléfono.

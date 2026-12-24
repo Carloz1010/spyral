@@ -1,6 +1,8 @@
 package com.spyral.app.ui
 
+import com.spyral.app.radio.Mode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,5 +68,29 @@ class ConnectingSnapshotTest {
     fun theMenuSlidesInFromItsOwnEdge() {
         assertEquals(24f, slideFrom(24f, left = false), 0f)
         assertEquals(-24f, slideFrom(24f, left = true), 0f)
+    }
+
+    @Test
+    fun aSmallSidewaysWobbleKeepsTheBarOnItsEdge() {
+        assertEquals(0, dragOut(20f, 60))
+        assertEquals(0, dragOut(-300f, 60))
+    }
+
+    @Test
+    fun pulledFartherTheBarFollowsTheFinger() = assertEquals(240, dragOut(300f, 60))
+
+    @Test
+    fun theBarClosesOnlyWhenDroppedOnTheX() {
+        assertTrue(onTarget(540f, 2100f, 500f, 2150f, 150f))
+        assertFalse(onTarget(540f, 1900f, 500f, 2150f, 150f))
+        // The corner of the square around the X is outside its circle.
+        assertFalse(onTarget(620f, 2270f, 500f, 2150f, 150f))
+    }
+
+    @Test
+    fun removingTheBarWithTheRadioOffClosesSpyral() {
+        assertTrue(quitsWithoutBar(Mode.OFF))
+        assertTrue(quitsWithoutBar(null))
+        assertFalse(quitsWithoutBar(Mode.PLAYING))
     }
 }

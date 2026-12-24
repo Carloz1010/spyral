@@ -16,7 +16,6 @@ interface WelcomeActions {
     fun saveClientId(id: String)
     fun askSpotify()
     fun allowOverlay()
-    fun allowNotifications()
     fun openBatterySettings()
     fun check()
     fun back()
@@ -27,7 +26,7 @@ data class WelcomeInfo(val packageName: String, val sha1: String?, val redirect:
 
 /**
  * The first time (or when something is missing): the Client ID with the data Spotify's dashboard asks for,
- * Spotify's permission, «Mostrar sobre otras apps», notifications and, on Xiaomi, the battery. Ends with «Comprobar».
+ * Spotify's permission, «Mostrar sobre otras apps» and, on Xiaomi, the battery. Ends with «Comprobar».
  */
 class WelcomeScreen(private val ctx: Context, private val actions: WelcomeActions) {
     private val p = Pieces(ctx)
@@ -77,12 +76,8 @@ class WelcomeScreen(private val ctx: Context, private val actions: WelcomeAction
             if (Step.SPOTIFY in todo) box.addView(p.pill("Dar permiso a Spotify", main = state.clientId) { actions.askSpotify() }.apply { usable(state.clientId) }, buttonLp())
         })
         steps.addView(step(n++, "Mostrar sobre otras apps", Step.OVERLAY !in todo) { box ->
-            box.addView(p.help("Para la barra lateral: la rayita roja del borde que abre el menú de estaciones."))
+            box.addView(p.help("Para la barra lateral: la rayita roja del borde que abre el menú de estaciones. Mientras se vea, Android lo avisa con una notificación suya."))
             if (Step.OVERLAY in todo) box.addView(p.pill("Permitir", main = true) { actions.allowOverlay() }, buttonLp())
-        })
-        steps.addView(step(n++, "Notificaciones", Step.NOTIFICATIONS !in todo) { box ->
-            box.addView(p.help("Spyral muestra una sola notificación, mínima y silenciosa, para que Android no cierre la barra."))
-            if (Step.NOTIFICATIONS in todo) box.addView(p.pill("Permitir") { actions.allowNotifications() }, buttonLp())
         })
         if (Step.BATTERY in todo) {
             steps.addView(step(n, "Batería (recomendado en Xiaomi)", done = false) { box ->
@@ -100,7 +95,7 @@ class WelcomeScreen(private val ctx: Context, private val actions: WelcomeAction
                 Step.CLIENT_ID -> "Falta pegar el Client ID (paso 1)."
                 Step.SPOTIFY -> "Falta el permiso de Spotify (paso 2)."
                 Step.OVERLAY -> "Falta permitir «Mostrar sobre otras apps» (paso 3)."
-                Step.NOTIFICATIONS, Step.BATTERY -> null
+                Step.BATTERY -> null
             },
         )
     }

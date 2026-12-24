@@ -1,10 +1,17 @@
 package com.spyral.app
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class ManifestTest {
+    @Test
+    fun spyralNeverAsksToShowNotifications() {
+        // Android already shows its own notice for the bar: a second one of Spyral's bothered the user.
+        assertFalse(File("src/main/AndroidManifest.xml").readText().contains("POST_NOTIFICATIONS"))
+    }
+
     @Test
     fun androidNeverCopiesSpyralsDataToABackup() {
         // The agreement says uninstalling deletes everything Spyral saved: no Google backup may bring it back.

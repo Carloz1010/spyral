@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WelcomeTest {
-    private val all = SetupState(clientId = true, spotify = true, overlay = true, notifications = true, xiaomi = false)
+    private val all = SetupState(clientId = true, spotify = true, overlay = true, xiaomi = false)
 
     @Test
     fun everythingDoneIsReadyAndMissesNothing() {
@@ -16,16 +16,16 @@ class WelcomeTest {
 
     @Test
     fun theStepsComeInTheWelcomeOrder() {
-        val none = SetupState(clientId = false, spotify = false, overlay = false, notifications = false, xiaomi = true)
-        assertEquals(listOf(Step.CLIENT_ID, Step.SPOTIFY, Step.OVERLAY, Step.NOTIFICATIONS, Step.BATTERY), missing(none))
+        val none = SetupState(clientId = false, spotify = false, overlay = false, xiaomi = true)
+        assertEquals(listOf(Step.CLIENT_ID, Step.SPOTIFY, Step.OVERLAY, Step.BATTERY), missing(none))
         assertFalse(ready(none))
     }
 
     @Test
-    fun notificationsAndBatteryAreAdviceOnly() {
-        val s = all.copy(notifications = false, xiaomi = true)
+    fun theBatteryIsAdviceOnly() {
+        val s = all.copy(xiaomi = true)
         assertTrue(ready(s))
-        assertEquals(listOf(Step.NOTIFICATIONS, Step.BATTERY), missing(s))
+        assertEquals(listOf(Step.BATTERY), missing(s))
     }
 
     @Test
