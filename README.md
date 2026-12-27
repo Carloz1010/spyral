@@ -79,15 +79,18 @@ para tu usuario y no pide permisos de administrador.
 > **Lo más probable es que Windows te avise** («Windows protegió tu PC»). Es normal: el instalador no tiene firma
 > digital. Pulsa **Más información → Ejecutar de todas formas**, y solo con el instalador de este repositorio.
 
-### 2. Agrega Soloist y tu clave
+### 2. Sigue el asistente
 
-Abre Spyral desde su ícono junto al reloj. Un asistente te guía en tres pasos:
+Abre Spyral: la primera vez, un asistente te lleva de la mano, una cosa por pantalla.
 
-1. **Abrir la descarga** abre la página oficial de Spotify. Descarga el archivo de Windows (x86_64).
-2. **Abrir la carpeta** crea y abre la carpeta `Soloist` en tu carpeta de usuario. Descomprime todo ahí.
-3. **Abrir mi panel** abre tu panel de Spotify. Crea la clave de Soloist, pégala en Spyral y pulsa **Guardar**.
+1. **Descarga Soloist.** Se abre la página oficial de Spotify: descarga el archivo de Windows x86_64 y déjalo en
+   Descargas. Spyral lo encuentra, comprueba que lo firmó Spotify y lo instala solo.
+2. **Crea tu clave.** Se abre tu panel de Spotify: genera la clave de Soloist, cópiala y pulsa **Pegar** en Spyral.
+3. **Conecta tu Spotify.** Abre Spotify en la PC o en un teléfono con el mismo wifi, toca el ícono de dispositivos y
+   elige **Spyral**.
 
-Al final pulsa **Comprobar**. Si usas el historial del portapapeles (Win+V), borra la clave de ahí.
+Al terminar suena la primera estación. Mantén Tab para cambiarla. Si usas el historial del portapapeles (Win+V), borra
+la clave de ahí.
 
 <details>
 <summary><b>Hacerlo a mano, sin el asistente</b></summary>
@@ -100,10 +103,6 @@ Al final pulsa **Comprobar**. Si usas el historial del portapapeles (Win+V), bor
 
 </details>
 
-### 3. Conecta tu cuenta de Spotify
-
-Abre Spotify en la misma PC, toca el ícono de dispositivos y elige **Spyral**. Listo: mantén Tab.
-
 <details>
 <summary><b>Actualizar, desinstalar y versiones caducadas de Soloist</b></summary>
 
@@ -111,7 +110,7 @@ Abre Spotify en la misma PC, toca el ícono de dispositivos y elige **Spyral**. 
 - **Desinstalar:** *Configuración de Windows → Aplicaciones → Spyral*. Tus datos quedan en `%APPDATA%\com.spyral.app`;
   borra esa carpeta si no los quieres. La clave de Soloist sigue en el Administrador de credenciales hasta que la quites.
 - **Soloist caduca:** cada versión deja de funcionar 90 días después de creada. Cuando pase, el asistente vuelve a
-  aparecer: descarga la nueva y reemplaza los archivos de la carpeta `Soloist`.
+  aparecer: descarga la nueva y Spyral la cambia. Tu clave y tu cuenta se conservan.
 
 </details>
 
@@ -257,6 +256,14 @@ Android. Aquí queda lo que trajo cada una.
 
 <details open>
 <summary><b>Windows</b></summary>
+
+**0.3.0-beta** · 27 de diciembre de 2026
+
+- Primeros pasos más cortos: un asistente nuevo que se abre solo, con una cosa por pantalla.
+- Spyral encuentra Soloist en Descargas, comprueba que lo firmó Spotify y lo instala solo, también cuando caduca.
+- La clave se pega con un botón, y al terminar suena sola la primera estación.
+- Mientras suena una canción, todas las estaciones caben en la ventana sin desplazarse.
+- Si una playlist no responde al leerla por primera vez, Spyral la pide de nuevo.
 
 **0.2.1-beta** · 21 de diciembre de 2026
 

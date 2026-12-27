@@ -4,6 +4,7 @@ mod autostart;
 mod clock;
 mod config;
 mod hook;
+mod installer;
 mod keys;
 mod library;
 mod login;
@@ -16,7 +17,9 @@ mod soloist;
 mod tray;
 mod volume;
 
-use radio::{Order, Radio, Snapshot};
+use radio::{Order, Radio, Snapshot, Status};
+use soloist::Failure;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -67,16 +70,46 @@ fn retry(radio: State<'_, Radio>) {
     radio.order(Order::Retry);
 }
 
-/// What is missing to start Soloist, for the setup assistant.
-#[tauri::command]
-fn soloist_setup() -> soloist::Setup {
-    soloist::setup()
+/// The Soloist ZIP the person downloaded, for the setup assistant. It only looks for that name,
+/// and never while the window is closed: the page itself does not know that it is hidden.
+#[tauri::command(async)]
+fn soloist_download(window: tauri::WebviewWindow) -> Option<String> {
+    if !window.is_visible().unwrap_or(false) {
+        return None;
+    }
+    soloist::download(&window.path().download_dir().ok()?)
+}
+
+#[tauri::command(async)]
+fn install_soloist(app: tauri::AppHandle) -> installer::Outcome {
+    app.path()
+        .download_dir()
+        .map_or(installer::Outcome::Broken, |downloads| {
+            soloist::install(&downloads)
+        })
 }
 
 /// The key goes straight to Windows Credential Manager. It is never written anywhere else.
 #[tauri::command]
 fn save_soloist_key(key: String) -> Result<(), String> {
     soloist::save_key(&key)
+}
+
+/// Saves the key from the clipboard, so it never reaches the page.
+#[tauri::command(async)]
+fn paste_soloist_key() -> Result<(), String> {
+    soloist::paste_key()
+}
+
+/// Opens the Spotify app, where the person picks Spyral as the device.
+#[tauri::command]
+fn open_spotify() -> Result<(), String> {
+    // If Spotify is not installed, Windows itself tells the person.
+    std::process::Command::new("explorer.exe")
+        .arg("spotify:")
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -260,7 +293,17 @@ fn main() -> Result<(), tauri::Error> {
             app.manage(Arc::clone(&tray));
             // When Windows opens it, the music waits until the person turns the radio on.
             let play_last = !autostart::opened_by_windows();
+            // Someone new would not find the icon by themselves: if the person opened Spyral and
+            // something is missing, the assistant shows up. Only once, until the radio settles.
+            let settling = AtomicBool::new(play_last);
             app.manage(Radio::start(config, folder, play_last, move |snapshot| {
+                let is_settled = snapshot.failure.is_some() || snapshot.status != Status::Preparing;
+                if is_settled
+                    && settling.swap(false, Ordering::Relaxed)
+                    && snapshot.failure.is_some_and(Failure::needs_setup)
+                {
+                    tray::show_window(&handle);
+                }
                 // Only fails while the window is closing.
                 let _ = handle.emit("radio-state", snapshot);
                 tray.update(snapshot);
@@ -288,8 +331,11 @@ fn main() -> Result<(), tauri::Error> {
             set_autostart,
             pair_account,
             set_client_id,
-            soloist_setup,
+            soloist_download,
+            install_soloist,
             save_soloist_key,
+            paste_soloist_key,
+            open_spotify,
             open_soloist_folder,
             stations_are_own,
             save_stations,

@@ -2,11 +2,12 @@
   "name": "spyral",
   "private": true,
   "license": "MIT",
-  "version": "0.2.1-beta",
+  "version": "0.3.0-beta",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "node --test src/",
     "tauri": "tauri"
   },
   "dependencies": {

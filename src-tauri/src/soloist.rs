@@ -14,6 +14,7 @@ use serde_json::Value;
 use tungstenite::{Message, WebSocket};
 
 use crate::clock::Track;
+use crate::installer::{self, Outcome};
 
 const CREDENTIAL: &str = "radio-escritorio/soloist";
 /// Spotify's own pages: where Soloist is downloaded and where its key is generated.
@@ -40,6 +41,16 @@ pub enum Failure {
     NotResponding,
     NoInternet,
     NoSession,
+}
+
+impl Failure {
+    /// The problems the setup assistant solves with the person. Mirrors src/setupFlow.ts.
+    pub fn needs_setup(self) -> bool {
+        matches!(
+            self,
+            Self::NotInstalled | Self::NoKey | Self::KeyRejected | Self::Expired | Self::NoSession
+        )
+    }
 }
 
 pub enum LogNote {
@@ -414,21 +425,6 @@ fn read_key() -> Result<String, Failure> {
     Ok(key.to_owned())
 }
 
-/// What the setup assistant marks as done. It never says anything about the key itself.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Setup {
-    installed: bool,
-    has_key: bool,
-}
-
-pub fn setup() -> Setup {
-    Setup {
-        installed: exe().is_some(),
-        has_key: read_key().is_ok(),
-    }
-}
-
 /// A pasted key, without the spaces around it. Spaces or line breaks inside mean something
 /// else was copied with it.
 fn clean_key(key: &str) -> Option<&str> {
@@ -444,6 +440,45 @@ pub fn save_key(key: &str) -> Result<(), String> {
     entry
         .set_password(key)
         .map_err(|_| "unavailable".to_owned())
+}
+
+/// Saves the key the person just copied. It goes from the clipboard to Windows without passing
+/// through the page, and nothing else that was copied is kept.
+pub fn paste_key() -> Result<(), String> {
+    let output = installer::powershell("Get-Clipboard -Raw")
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| "unavailable")?;
+    save_key(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// The Soloist ZIP in Downloads, once the person downloaded it.
+pub fn download(downloads: &Path) -> Option<String> {
+    installer::find(&downloads_folder(downloads))
+}
+
+/// Installs that ZIP. Soloist is closed just before being replaced: Windows does not replace a
+/// program in use, and nothing else is a reason to stop the music.
+pub fn install(downloads: &Path) -> Outcome {
+    let Some(home) = home() else {
+        return Outcome::CannotCopy;
+    };
+    installer::install(
+        &downloads_folder(downloads),
+        &home,
+        exe().as_deref(),
+        installer::signed_by_spotify,
+        close_leftover,
+    )
+}
+
+/// Test builds (never the installed app) can look in another folder.
+fn downloads_folder(downloads: &Path) -> PathBuf {
+    #[cfg(debug_assertions)]
+    if let Some(folder) = std::env::var_os("SPYRAL_TEST_DOWNLOADS") {
+        return PathBuf::from(folder);
+    }
+    downloads.to_owned()
 }
 
 /// Creates the Soloist folder if it is missing and shows it in File Explorer.

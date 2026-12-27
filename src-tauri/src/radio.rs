@@ -606,18 +606,20 @@ impl Engine {
     fn load_stations(&mut self, soloist: &mut Soloist, config: &Config) -> Result<(), Stop> {
         let uris: Vec<&str> = config.stations.iter().map(|s| s.uri.as_str()).collect();
         self.library.keep_only(&uris);
-        let mut was_used = false;
-        for (index, uri) in uris.iter().enumerate() {
-            if self.library.find(uri).is_some() {
-                continue;
-            }
-            was_used = true;
-            if let Some(playlist) = self.read_playlist(soloist, uri)? {
+        let missing: Vec<usize> = (0..uris.len())
+            .filter(|index| self.library.find(uris[*index]).is_none())
+            .collect();
+        let was_used = !missing.is_empty();
+        with_second_try(missing, |index| {
+            if let Some(playlist) = self.read_playlist(soloist, uris[index])? {
                 self.keep(index, playlist);
-            } else if !is_online() {
+                return Ok(true);
+            }
+            if !is_online() {
                 return Err(Failure::NoInternet.into());
             }
-        }
+            Ok(false)
+        })?;
         if was_used {
             self.pause(soloist)?;
         }
@@ -1325,6 +1327,24 @@ impl Engine {
     }
 }
 
+/// Calls `read` for each one, and once more at the end for those that gave no answer (`false`).
+/// Right after connecting an account, Soloist may need longer than usual for the first one.
+fn with_second_try(
+    items: Vec<usize>,
+    mut read: impl FnMut(usize) -> Result<bool, Stop>,
+) -> Result<(), Stop> {
+    let mut unanswered = Vec::new();
+    for item in items {
+        if !read(item)? {
+            unanswered.push(item);
+        }
+    }
+    for item in unanswered {
+        read(item)?;
+    }
+    Ok(())
+}
+
 fn no_answer() -> Stop {
     Stop::Failed(if is_online() {
         Failure::NotResponding
@@ -1336,6 +1356,19 @@ fn no_answer() -> Stop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Right after connecting an account, Soloist may take too long with the first playlist.
+    #[test]
+    fn a_playlist_without_answer_gets_one_more_try() {
+        let mut asked = Vec::new();
+        let result = with_second_try(vec![0, 1, 2], |station| {
+            asked.push(station);
+            // 0 answers the second time; 2 never does.
+            Ok(station == 1 || (station == 0 && asked.len() > 3))
+        });
+        assert!(result.is_ok());
+        assert_eq!(asked, [0, 1, 2, 0, 2]);
+    }
 
     fn playing(position_ms: f64, speed: f64, since: Instant) -> Playing {
         Playing {

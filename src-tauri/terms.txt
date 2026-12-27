@@ -1,5 +1,5 @@
 ﻿SPYRAL: ACUERDO DE USO Y PRIVACIDAD
-Última actualización: 21 de diciembre de 2026
+Última actualización: 27 de diciembre de 2026
 
 Spyral es un programa personal y gratuito, sin venta, hecho por Carloz1010. No es de Spotify ni está respaldado por Spotify. Spyral existe para Windows y para Android. Al pulsar «Acepto» (en el instalador del PC o al abrir Spyral por primera vez en el teléfono) aceptas este acuerdo. Si no estás de acuerdo, no instales ni uses Spyral.
 
@@ -32,6 +32,7 @@ El uso de tus datos en Spyral se rige por esta política.
    - Las direcciones de las portadas y otros archivos temporales de la ventana, en %LOCALAPPDATA%\com.spyral.app.
    - Tu clave de Soloist y, si conectas Me gusta, el permiso de Spotify, en el Administrador de credenciales de Windows.
    - Soloist, que es de Spotify, guarda tu sesión y sus propios archivos en la carpeta Soloist de tu usuario.
+   - Para instalar Soloist, y solo mientras esa pantalla está abierta, Spyral busca en tu carpeta Descargas el ZIP de Soloist por su nombre. No abre ni guarda nada de los demás archivos. Si pulsas «Pegar», lee lo último que copiaste para guardar tu clave en Windows.
 
    Qué se guarda en tu teléfono (Android), en la carpeta privada de Spyral, que otras apps no pueden leer:
    - Tus ajustes (incluido tu Client ID), tu última estación, tus estaciones, los nombres, canciones y duraciones de tus playlists, el lugar de la barra lateral y las portadas de las estaciones.

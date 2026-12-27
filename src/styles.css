@@ -241,21 +241,20 @@ h1 {
   -webkit-line-clamp: 2;
 }
 
+.song-title.long {
+  font-size: 1.6rem;
+}
+
 .hero-sub {
   color: var(--muted);
   font-size: 1.05rem;
   line-height: 1.4;
 }
 
-.attribution,
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-}
-
-.actions {
   gap: 8px;
 }
 
@@ -414,7 +413,6 @@ button:focus-visible {
   gap: 8px;
   width: 100%;
   max-width: 380px;
-  margin: 2px 0 10px;
   color: var(--muted);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
@@ -440,7 +438,6 @@ button:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -459,6 +456,24 @@ button:focus-visible {
 .volume-icon .speaker {
   fill: currentColor;
   stroke: none;
+}
+
+/* How far the song has gone and, at the end of the row, the volume. */
+.song-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.song-controls .volume {
+  flex: none;
+  margin-left: auto;
+}
+
+.song-controls .volume input {
+  width: 110px;
 }
 
 .volume input {
@@ -646,120 +661,134 @@ button:focus-visible {
   .song-title {
     font-size: 2rem;
   }
+
+  .song-controls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .song-controls .volume {
+    margin-left: 0;
+  }
 }
 
-/* The Soloist setup assistant: it takes the whole window while Soloist cannot start. */
+/* The setup assistant: one thing per screen, until Spyral can play. */
 main.setup {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 660px;
-  margin: 0 auto;
-  padding: 12px 20px 20px;
-}
-
-.setup header {
-  display: flex;
   gap: 16px;
-  align-items: flex-start;
+  max-width: 560px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px 24px 20px;
 }
 
-.setup header p,
-.setup li p,
-.setup-note {
+.setup-progress {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.setup-progress span {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface);
+}
+
+.setup-progress .reached {
+  background: var(--accent);
+}
+
+.setup-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.setup h1 {
+  font-family: Bahnschrift, "Arial Narrow", system-ui, sans-serif;
+  font-size: 2.2rem;
+  font-weight: 600;
+  font-stretch: 75%;
+  line-height: 1.1;
+}
+
+.setup p {
+  max-width: 460px;
   color: var(--muted);
   line-height: 1.45;
 }
 
-.setup header h1 {
-  margin-bottom: 2px;
-  font-size: 1.3rem;
+.setup strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
-.setup ol {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
+.setup .pill.primary {
+  padding: 10px 26px;
+  font-size: 1rem;
 }
 
-.setup li {
+.setup .setup-waiting {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.setup-waiting .on-air {
+  flex: none;
+}
+
+.setup .setup-problem {
+  color: var(--text);
+  padding: 10px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+.setup .setup-small {
+  font-size: 0.9rem;
+}
+
+.setup-link {
+  padding: 4px 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.setup-link:hover {
+  color: var(--text);
+}
+
+.setup-by-hand {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: flex-start;
-  padding: 12px 14px;
+  gap: 10px;
+  justify-content: center;
+  padding: 14px;
   border-radius: 12px;
   background: var(--panel);
 }
 
-.setup li > div {
-  display: grid;
-  flex: 1;
-  gap: 6px;
-  min-width: 200px;
-}
-
-.setup li > .setup-action {
-  flex: none;
-  min-width: 0;
-}
-
-.setup h2 {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.setup-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--surface);
-  font-weight: 600;
-}
-
-.setup li.done .setup-mark {
-  background: var(--accent);
-}
-
-.setup-ready {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-
-.setup button {
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.setup button:hover:not(:disabled) {
-  background: #4a4a56;
-}
-
-.setup button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.setup .key {
+.setup-key {
   display: flex;
   gap: 8px;
   width: 100%;
+  max-width: 400px;
 }
 
-.setup .key input {
+.setup-key input {
   flex: 1;
   min-width: 0;
   padding: 8px 12px;
@@ -770,36 +799,93 @@ main.setup {
   font: inherit;
 }
 
-.setup .key input:focus {
+.setup-key input:focus {
   border-color: var(--accent);
   outline: none;
 }
 
+.setup-devices {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--muted);
+}
+
+.setup-devices svg {
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.setup-devices ul {
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--panel);
+  list-style: none;
+  text-align: left;
+}
+
+.setup-devices li {
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.setup-devices .chosen {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.setup-song {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  max-width: 100%;
+  text-align: left;
+}
+
+.setup-song > img,
+.setup-song > .no-picture {
+  flex: none;
+  width: 116px;
+  height: 116px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.setup-song > .no-picture {
+  background: var(--panel);
+}
+
+.setup-song > div:last-child {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.setup .song-title {
+  color: var(--text);
+  font-size: 1.6rem;
+}
+
+.setup kbd {
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
 .setup footer {
   display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.setup button.setup-check {
-  padding: 10px 22px;
-  background: var(--accent);
-  font-weight: 600;
-}
-
-.setup button.setup-check:hover:not(:disabled) {
-  background: #ff5773;
-}
-
-.setup button.setup-link {
-  background: none;
-  color: var(--muted);
-  text-decoration: underline;
-}
-
-.setup button.setup-link:hover {
-  background: none;
-  color: var(--text);
+  justify-content: center;
 }
 
 /* The station editor, inside the main window. */

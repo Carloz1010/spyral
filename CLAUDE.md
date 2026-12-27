@@ -30,8 +30,8 @@ App personal para Windows y Android: en Windows, mantener una tecla abre un sele
 ## Reglas de producto
 - Sin pausa, adelantar, atrasar ni saltar canción: solo cambiar de estación o apagar la radio.
 - Las estaciones avanzan siempre, como una radio real, aunque no se escuchen o la radio esté apagada. Al sintonizar se entra en la canción y el segundo por donde iría la estación.
-- Al abrir la app suena sola la última estación escuchada; la primera vez abre apagada. Cuando la abre Windows al iniciar, queda lista pero apagada.
-- Spyral vive en el ícono junto al reloj: abre sin ventana, cerrar la ventana solo la esconde y se sale con "Salir" en el menú del ícono. Abre sola al iniciar Windows (se quita en ese menú).
+- Al abrir la app suena sola la última estación escuchada; la primera vez, al terminar el asistente, suena la primera estación. Cuando la abre Windows al iniciar, queda lista pero apagada.
+- Spyral vive en el ícono junto al reloj: abre sin ventana (salvo que falte algo por configurar y la haya abierto la persona, no Windows), cerrar la ventana solo la esconde y se sale con "Salir" en el menú del ícono. Abre sola al iniciar Windows (se quita en ese menú).
 - Los nombres y canciones se guardan en la PC para abrir rápido. Leer una playlist corta la música, así que una vez al día se comparan con Spotify en silencio, entre dos canciones (una por pausa) o con la radio apagada. La actualización manual (↑ o botón) sí corta la música unos segundos.
 - Soloist entrega máximo unas 80 canciones por playlist: las más largas traen una selección distinta en cada lectura (orden aleatorio activado).
 - Al abrir la app, cada estación arranca en una canción y un segundo aleatorios. Las siguientes suenan desde el inicio, en orden aleatorio, y la playlist se repite siempre.
@@ -42,10 +42,11 @@ App personal para Windows y Android: en Windows, mantener una tecla abre un sele
 - Junto a la canción, en la franja y en la ventana, va siempre un corazón de Me gusta: vacío, o relleno si ya está en Me gusta (se pregunta a Spotify al mostrar cada canción).
 - Un toque corto de Tab debe seguir funcionando normal en Windows. Alt+Tab, Ctrl+Tab, Shift+Tab y Win+Tab no se tocan.
 - Secuencia fija: bajar el volumen poco a poco hasta 0 → play → esperar `track_changed` → seek → subir el volumen poco a poco. Sin estática: se probó y no gustó.
-- La ventana nunca roba el foco a la app o juego activo. La ventana principal arranca oculta y sin foco (`"focus": false`); solo lo toma al abrirla a propósito.
+- La ventana nunca roba el foco a la app o juego activo. La ventana principal arranca oculta y sin foco (`"focus": false`); solo lo toma al abrirla a propósito o cuando sale el asistente al abrir Spyral.
 - Al abrir Spyral (también al iniciar Windows), cuando la radio queda lista aparece arriba un aviso de unos 3 s: «Spyral está lista · Mantén Tab para elegir estación», o el problema si hay uno. Usa la ventana de la franja, no roba el foco y cede si se pulsa la tecla del selector.
-- Si falta Soloist o su clave, caducó o Spotify rechazó la clave, la ventana principal muestra un asistente de 3 pasos: abrir la página oficial de descarga, crear y abrir `%USERPROFILE%\Soloist` (también vale soloist.exe en una subcarpeta, como deja "Extraer todo"), pegar la clave en un campo oculto que la guarda directo en el Administrador de credenciales, y «Comprobar».
-- Ventana principal con diseño «Estela» (elegido por el usuario): sin la barra de Windows (`decorations: false`), con barra propia (logo, Beta, Configuración, minimizar, cerrar = esconder); portada grande con la canción al lado, una espiral doble tenue de fondo (nunca encima de imágenes), una mini espiral que gira mientras suena y una cuadrícula de portadas de estaciones. Bajo la canción, una barra fina de avance (solo para ver, sin adelantar) y un control de volumen; apagada, un botón «Encender · última estación». Al pasar el mouse o el teclado por una estación, junto al título «Estaciones» se ve qué suena ahí (portada, canción, artista y logo de Spotify), nunca encima de las portadas. En la franja, junto al nombre: «Sonando», «Sintonizando…» o cómo escucharla. El editor ordena con ↑ ↓ (el orden es el de la franja).
+- Si falta Soloist, su clave o la cuenta, si caducó o si Spotify rechazó la clave, la ventana principal muestra un asistente con una sola cosa por pantalla (`src/setupFlow.ts` decide cuál) que avanza solo: descargar Soloist de la página oficial, pegar la clave (va directo al Administrador de credenciales) y elegir «Spyral» en Spotify. Solo muestra lo que falta. La persona hace la descarga: Spotify pide enviarla a su página.
+- Spyral busca el ZIP de Soloist en Descargas solo mientras esa pantalla está a la vista, comprueba que cada .exe y .dll lo firmó Spotify AB y cambia solo los archivos del programa en `%USERPROFILE%\Soloist` (`installer.rs`); nunca toca `data` ni `cache`. También vale hacerlo a mano, con soloist.exe en esa carpeta o en una subcarpeta.
+- Ventana principal con diseño «Estela» (elegido por el usuario): sin la barra de Windows (`decorations: false`), con barra propia (logo, Beta, Configuración, minimizar, cerrar = esconder); portada grande con la canción al lado, una espiral doble tenue de fondo (nunca encima de imágenes), una mini espiral que gira mientras suena y una cuadrícula de portadas de estaciones. Bajo la canción, en una fila, una barra fina de avance (solo para ver, sin adelantar) y el control de volumen, y en otra todos los botones: con la ventana en su tamaño normal, las 11 estaciones caben sin desplazarse también mientras suena; apagada, un botón «Encender · última estación». Al pasar el mouse o el teclado por una estación, junto al título «Estaciones» se ve qué suena ahí (portada, canción, artista y logo de Spotify), nunca encima de las portadas. En la franja, junto al nombre: «Sonando», «Sintonizando…» o cómo escucharla. El editor ordena con ↑ ↓ (el orden es el de la franja).
 - Animación pedida por el usuario: en la franja, al cambiar de estación las portadas se deslizan y la elegida crece (240 ms), y el nombre y la canción aparecen con un fundido. Al abrir la franja no hay deslizamiento. Respeta "reducir movimiento" de Windows.
 
 ## Reglas de Spotify (obligatorias)
@@ -59,16 +60,17 @@ App personal para Windows y Android: en Windows, mantener una tecla abre un sele
 ## Seguridad
 - La API key de Soloist y el permiso de Spotify (refresh token, dura 180 días) van en el Administrador de credenciales de Windows; nunca en código, logs ni git. El Client ID va en `settings.json`.
 - El WebSocket escucha solo en 127.0.0.1.
-- Solo las copias de prueba (debug) aceptan `SPYRAL_TEST_SOLOIST_HOME` y `SPYRAL_TEST_CREDENTIAL` (solo nombres `spyral-test/...`), para probar sin tocar el Soloist ni la clave reales. La app instalada las ignora.
+- Solo las copias de prueba (debug) aceptan `SPYRAL_TEST_SOLOIST_HOME`, `SPYRAL_TEST_DOWNLOADS` y `SPYRAL_TEST_CREDENTIAL` (solo nombres `spyral-test/...`), para probar sin tocar el Soloist ni la clave reales. La app instalada las ignora.
 - El detector de teclado solo reacciona a las teclas configuradas; nunca guarda ni registra otras.
 
 ## Forma de trabajar
+- Al preparar o publicar una versión (Windows o Android), leer y seguir `docs/publicar-version.md`: historial del README, texto de la versión y recordatorio a los 3 días para borrar la anterior.
 - El usuario no conoce Rust, Tauri ni Kotlin: explicar cada paso y decisión en español y con palabras simples.
 - Construir solo el MVP: 11 estaciones oficiales (orden de `stations.json`) y la tecla (Tab) en `stations.json`, selector, transición suave y "Radio apagada".
 - Fuera del MVP, no hacer sin pedirlo: pantalla de ajustes, login web, Mac/Linux, animaciones.
 - Una tarea a la vez; plan corto antes de tocar más de 3 archivos. La solución más simple gana.
 - Manejar siempre estos fallos: Soloist cerrado, versión caducada (código 10), sin internet, sesión no iniciada.
 - Interfaz en español; código y commits en inglés. Sin `any` en TypeScript ni `unwrap()` en Rust fuera de tests.
-- Una tarea termina cuando pasan `cargo test`, `cargo clippy -- -D warnings` y `npm run build`, y se probó en la app.
+- Una tarea termina cuando pasan `cargo test`, `cargo clippy -- -D warnings`, `npm test` y `npm run build`, y se probó en la app.
 - Si algo no se pudo probar, decirlo.
 - No hacer commit ni push sin que el usuario lo pida. Cuando lo pida, subir a `main` de https://github.com/Carloz1010/spyral (privado) con la cuenta Carloz1010 (ya fijada en la configuración de git del proyecto), tras revisar que no van claves ni datos personales. Nunca otro repositorio ni otra cuenta; nunca `push --force`.

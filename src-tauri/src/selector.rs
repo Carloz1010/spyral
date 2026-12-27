@@ -202,6 +202,13 @@ fn show_notice(
                 let late = since.elapsed() > NOTICE_WAIT;
                 return if late { Notice::Done } else { notice };
             }
+            // The main window opens by itself when something is missing, and says it better.
+            let main_is_open = app
+                .get_webview_window("main")
+                .is_some_and(|main| main.is_visible().unwrap_or(false));
+            if main_is_open && !is_ready(snapshot) {
+                return Notice::Done;
+            }
             // This only fails while the app is closing.
             let _ = show(window);
             Instant::now()

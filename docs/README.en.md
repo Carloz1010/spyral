@@ -79,19 +79,18 @@ only for your user and does not ask for administrator rights.
 > **Windows will probably warn you** ("Windows protected your PC"). The installer is not digitally signed, so this is
 > expected. Choose **More info → Run anyway**, and only for the installer downloaded from this repository.
 
-### 2. Add Soloist and your key
+### 2. Follow the assistant
 
-Open Spyral from its icon next to the clock. An assistant takes you through three steps:
+Open Spyral: the first time, an assistant (in Spanish) guides you, one thing per screen.
 
-1. **Abrir la descarga** opens Spotify's official page. Download the Windows (x86_64) archive.
-2. **Abrir la carpeta** creates and opens the `Soloist` folder in your user folder. Unzip everything there.
-3. **Abrir mi panel** opens your Spotify dashboard. Create the Soloist key, paste it into Spyral and press **Guardar**.
+1. **Descarga Soloist** opens Spotify's official page: download the Windows x86_64 archive and leave it in Downloads.
+   Spyral finds it, checks that Spotify signed it and installs it by itself.
+2. **Crea tu clave** opens your Spotify dashboard: generate the Soloist key, copy it and press **Pegar** (Paste) in
+   Spyral.
+3. **Conecta tu Spotify**: open Spotify on the computer or on a phone on the same Wi-Fi, press the devices icon and
+   choose **Spyral**.
 
-Then press **Comprobar** to check it.
-
-### 3. Connect your Spotify account
-
-Open Spotify on the same computer, press the devices icon and choose **Spyral**. That's it: hold Tab.
+The first station then starts playing. Hold Tab to change it.
 
 <details>
 <summary><b>Updating, uninstalling and expired Soloist versions</b></summary>
@@ -100,7 +99,7 @@ Open Spotify on the same computer, press the devices icon and choose **Spyral**.
 - **Uninstall:** *Windows Settings → Apps → Spyral*. Your data stays in `%APPDATA%\com.spyral.app`; delete that folder
   if you don't want it. The Soloist key stays in Windows Credential Manager until you remove it there.
 - **Soloist expires:** each Soloist build stops working 90 days after it was made. When that happens the assistant
-  comes back: download the new one and replace the files in the `Soloist` folder.
+  comes back: download the new one and Spyral replaces it. Your key and your account stay.
 
 </details>
 
@@ -242,6 +241,14 @@ one. This is what each version brought.
 
 <details open>
 <summary><b>Windows</b></summary>
+
+**0.3.0-beta** · December 27, 2026
+
+- Shorter first steps: a new assistant that opens by itself, one thing per screen.
+- Spyral finds Soloist in Downloads, checks that Spotify signed it and installs it, also when it expires.
+- The key is pasted with one button, and the first station starts playing at the end.
+- While a song plays, all the stations fit in the window without scrolling.
+- If a playlist does not answer the first time it is read, Spyral asks for it again.
 
 **0.2.1-beta** · December 21, 2026
 

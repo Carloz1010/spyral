@@ -16,7 +16,14 @@ import {
 } from "./radio";
 import appLogo from "./assets/spyral-logo.svg";
 import { Settings } from "./Settings";
-import { needsSetup, SoloistSetup } from "./SoloistSetup";
+import {
+  firstToPlay,
+  type Flow,
+  needsSetup,
+  nextFlow,
+  NO_SETUP,
+} from "./setupFlow";
+import { SoloistSetup } from "./SoloistSetup";
 import { StationEditor } from "./StationEditor";
 import { SongProgress, StationPreview, VolumeControl } from "./RadioExtras";
 import { OnAir, Swirl } from "./Swirl";
@@ -29,6 +36,8 @@ import { stationLooks } from "./stationLooks";
 const EXPIRY_WARNING_DAYS = 14;
 /** How long the answer to a "Me gusta" stays on screen. */
 const LIKE_MESSAGE_MS = 4_000;
+/** A song name with more letters than this is written smaller, to be read whole. */
+const LONG_TITLE = 28;
 
 /** Whether the song is in Liked Songs, and what the last "Me gusta" answered. */
 interface Heart {
@@ -42,7 +51,27 @@ type View = "radio" | "settings" | "stations";
 
 export function App() {
   const [radio, setRadio] = useState<Snapshot | null>(null);
-  useEffect(() => watchRadio(setRadio), []);
+  // The setup assistant follows the radio: every change may move it to another screen.
+  const [setup, setSetup] = useState<Flow>(NO_SETUP);
+  useEffect(
+    () =>
+      watchRadio((snapshot) => {
+        setRadio(snapshot);
+        setSetup((now) => nextFlow(now, snapshot));
+      }),
+    [],
+  );
+
+  // The first time, the assistant ends with a station playing. It lives here because the person
+  // may leave the last screen while the playlists are still being read.
+  const startsFirst = useRef(false);
+  useEffect(() => {
+    if (setup.screen === "done") startsFirst.current = true;
+    const first = radio && startsFirst.current ? firstToPlay(radio) : null;
+    if (first === null) return;
+    startsFirst.current = false;
+    void tune(first);
+  }, [setup.screen, radio]);
 
   // The tray menu says which view to open; the buttons switch inside the window.
   const [view, setView] = useState<View>("radio");
@@ -139,8 +168,20 @@ export function App() {
     content = <Settings onBack={backToRadio} />;
   } else if (view === "stations" && radio) {
     content = <StationEditor radio={radio} onBack={backToRadio} />;
-  } else if (radio && needsSetup(radio.failure)) {
-    content = <SoloistSetup failure={radio.failure} onSettings={openSettings} />;
+  } else if (
+    radio &&
+    setup.screen &&
+    (radio.failure === null || needsSetup(radio.failure))
+  ) {
+    content = (
+      <SoloistSetup
+        flow={setup}
+        radio={radio}
+        onBegin={() => setSetup((now) => ({ ...now, screen: "download" }))}
+        onFinish={() => setSetup(NO_SETUP)}
+        onSettings={openSettings}
+      />
+    );
   } else if (radio) {
     const busy = !["off", "tuning", "on"].includes(radio.status);
     const isOn = radio.status === "on" || radio.status === "tuning";
@@ -155,31 +196,32 @@ export function App() {
           <HeroPicture radio={radio} />
           <div className="hero-info">
             <Display radio={radio} />
-            <SongProgress radio={radio} />
-            {radio.track && (
-              <p className="attribution">
-                <SpotifyLogo />
-                <HeartButton
-                  liked={heart.uri === radio.track.uri && heart.liked}
-                  onClick={() => {
-                    if (radio.track) void likeSong(radio.track.uri);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="pill"
-                  onClick={() => void openInSpotify()}
-                >
-                  Abrir Spotify
-                </button>
-              </p>
-            )}
-            {heart.message && (
-              <p className="like-message" role="status">
-                {heart.message}
-              </p>
+            {/* Everything in two rows, so all the stations fit below while a song plays. */}
+            {isOn && (
+              <div className="song-controls">
+                <SongProgress radio={radio} />
+                <VolumeControl volume={radio.volume} />
+              </div>
             )}
             <p className="actions">
+              {radio.track && (
+                <>
+                  <SpotifyLogo />
+                  <HeartButton
+                    liked={heart.uri === radio.track.uri && heart.liked}
+                    onClick={() => {
+                      if (radio.track) void likeSong(radio.track.uri);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="pill"
+                    onClick={() => void openInSpotify()}
+                  >
+                    Abrir Spotify
+                  </button>
+                </>
+              )}
               {isOn ? (
                 <button type="button" className="pill" onClick={() => void turnOff()}>
                   Apagar
@@ -219,7 +261,12 @@ export function App() {
                 </span>
               )}
             </p>
-            {!busy && <VolumeControl volume={radio.volume} />}
+            {heart.message && (
+              <p className="like-message" role="status">
+                {heart.message}
+              </p>
+            )}
+            {radio.status === "off" && <VolumeControl volume={radio.volume} />}
           </div>
         </section>
 
@@ -394,7 +441,12 @@ function Display({ radio }: { radio: Snapshot }) {
           <OnAir playing={radio.status === "on"} />
           {label}
         </p>
-        <h1 className="song-title" title={radio.track.name}>
+        <h1
+          className={
+            radio.track.name.length > LONG_TITLE ? "song-title long" : "song-title"
+          }
+          title={radio.track.name}
+        >
           {radio.track.name}
         </h1>
         <p className="hero-sub" title={radio.track.artist}>
