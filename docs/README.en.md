@@ -235,6 +235,55 @@ To disconnect Liked Songs, use **Configuración → Me gusta → Desconectar**, 
 [user agreement and privacy policy](../src-tauri/terms.txt) (in Spanish) before installing; on Android it appears the
 first time you open Spyral.
 
+## Version history
+
+[Releases](https://github.com/Carloz1010/spyral/releases) only keeps the latest Windows version and the latest Android
+one. This is what each version brought.
+
+<details open>
+<summary><b>Windows</b></summary>
+
+**0.2.1-beta** · December 21, 2026
+
+- Settings shows **your data**: what Spyral uses and what it never takes.
+- Liked Songs steps updated for Spotify's current dashboard, and how to reuse the app you made on the phone.
+- User agreement and privacy policy updated to cover the phone too.
+- Spyral's buttons only open known Spotify pages.
+
+**0.2.0-beta** · December 14, 2026
+
+- Stations play as you move through them, without letting go of Tab.
+- Your own stations: add, replace, remove and reorder playlists.
+- New window, with a large cover, song progress, volume and a power-on button.
+- See what each station is playing by pointing at it, without leaving yours.
+- Assistant to install Soloist and save your key.
+- The Liked Songs heart is always visible.
+- Clearer notice when Spotify asks to wait.
+- User agreement and privacy policy when installing.
+
+**0.1.0-beta** · December 13, 2026
+
+- First version: the strip that opens with Tab, 11 stations that move on their own, and Liked Songs with Q.
+
+</details>
+
+<details open>
+<summary><b>Android</b></summary>
+
+**0.1.1-beta** · December 27, 2026
+
+- Fewer notifications: Spyral no longer asks for permission to show its own.
+- Drag the bar to an X to remove it; the music goes on.
+- "Salir" (Quit) in the bar's menu.
+- Fixed: Spyral could say the radio was off while music played if Spotify was slow to wake up.
+
+**0.1.0-beta** · December 21, 2026
+
+- First version: edge bar with the covers, a now-playing screen, station editor, Liked Songs and a step-by-step
+  welcome.
+
+</details>
+
 ## Development
 
 Spyral is built with [Tauri 2](https://v2.tauri.app): Rust for the keyboard, Soloist and the radio, and React with
